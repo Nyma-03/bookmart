@@ -1,0 +1,72 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Dashboard</h1><p>Tap a box to see what is inside it.</p></div>
+  <div class="row"><a class="btn" href="{% url 'create_sale' %}">New bill</a><a class="btn ghost" href="{% url 'stock_list' %}">Stock</a></div></div>
+{% include 'partials/period_filter.html' %}
+
+<div class="tiles" id="tiles">
+  <button type="button" class="tile" data-panel="p-sales" aria-pressed="true"><div class="k">Sales</div><div class="v">{{ sales_total|money }}</div><div class="s">{{ sales_count }} bill{{ sales_count|pluralize }}</div></button>
+  <button type="button" class="tile" data-panel="p-cash" aria-pressed="false"><div class="k">Cash sales</div><div class="v">{{ cash_total|money }}</div><div class="s">paid at the counter</div></button>
+  <button type="button" class="tile" data-panel="p-credit" aria-pressed="false"><div class="k">Credit sales</div><div class="v">{{ credit_total|money }}</div><div class="s">sold on credit</div></button>
+  <button type="button" class="tile" data-panel="p-collected" aria-pressed="false"><div class="k">Money received</div><div class="v">{{ collected|money }}</div><div class="s">payments in this period</div></button>
+  {% if admin %}<button type="button" class="tile" data-panel="p-purchases" aria-pressed="false"><div class="k">Purchases</div><div class="v">{{ purchases_total|money }}</div><div class="s">bought from suppliers</div></button>{% endif %}
+  <button type="button" class="tile" data-panel="p-stock" aria-pressed="false"><div class="k">{% if admin %}Stock value{% else %}{{ ITEMS }} in stock{% endif %}</div><div class="v">{% if admin %}{{ stock_value|money }}{% else %}{{ stock_qty|num }}{% endif %}</div><div class="s">{{ stock_qty|num }} {{ items }}{% if low_books %} - <b class="neg">{{ low_books|length }} running low</b>{% endif %}</div></button>
+  <button type="button" class="tile due" data-panel="p-receivable" aria-pressed="false"><div class="k">Receivable</div><div class="v">{{ receivable|money }}</div><div class="s">clients owe us</div></button>
+  {% if admin %}<button type="button" class="tile due" data-panel="p-payable" aria-pressed="false"><div class="k">Payable</div><div class="v">{{ payable|money }}</div><div class="s">we owe suppliers</div></button>{% endif %}
+  <button type="button" class="tile" data-panel="p-clients" aria-pressed="false"><div class="k">Clients</div><div class="v">{{ clients_count|num }}</div><div class="s">{% if new_signups %}{{ new_signups }} signed up themselves{% else %}registered{% endif %}</div></button>
+</div>
+
+{% comment %}Each panel is a short list; the full list is one click away.{% endcomment %}
+<section class="panel open" id="p-sales"><div class="card flush"><div class="card-head"><h2>Sales in this period</h2><a href="{% url 'sales_list' %}?period={{ period.preset }}{% if period.preset == 'custom' %}&from={{ period.start|date:'Y-m-d' }}&to={{ period.end|date:'Y-m-d' }}{% endif %}">See all</a></div>
+  {% include 'dashboard/_invoice_rows.html' with rows=sales %}</div></section>
+<section class="panel" id="p-cash"><div class="card flush"><div class="card-head"><h2>Cash sales</h2></div>{% include 'dashboard/_invoice_rows.html' with rows=cash_sales %}</div></section>
+<section class="panel" id="p-credit"><div class="card flush"><div class="card-head"><h2>Credit sales</h2></div>{% include 'dashboard/_invoice_rows.html' with rows=credit_sales %}</div></section>
+<section class="panel" id="p-collected"><div class="card flush"><div class="card-head"><h2>Money received</h2><a href="{% url 'payment_list' %}">See all</a></div><div class="tablewrap"><table>
+  <thead><tr><th>Receipt</th><th>Client</th><th>Date</th><th>How</th><th class="r">Amount</th></tr></thead>
+  <tbody>{% for p in payments %}<tr><td><a href="{% url 'payment_detail' p.pk %}">{{ p.receipt_no }}</a></td><td>{{ p.client.name }}</td><td>{{ p.date|date:"d M" }}</td><td>{{ p.get_method_display }}</td><td class="r">{{ p.amount|money }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No money received in this period.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% if admin %}
+<section class="panel" id="p-purchases"><div class="card flush"><div class="card-head"><h2>Purchases from suppliers</h2><a href="{% url 'purchase_list' %}">See all</a></div><div class="tablewrap"><table>
+  <thead><tr><th>Purchase</th><th>Supplier</th><th>Date</th><th class="r">Total</th><th class="r">Owed</th></tr></thead>
+  <tbody>{% for p in purchases %}<tr><td><a href="{% url 'purchase_detail' p.pk %}">{{ p.number }}</a></td><td>{{ p.supplier.name }}</td><td>{{ p.date|date:"d M" }}</td><td class="r">{{ p.total|money }}</td><td class="r {% if p.due > 0 %}neg{% endif %}">{{ p.due|money }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No purchases in this period. <a href="{% url 'purchase_create' %}">Record one</a>.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% endif %}
+<section class="panel" id="p-stock"><div class="two">
+  <div class="card flush"><div class="card-head"><h2>Running low</h2><a href="{% url 'stock_list' %}?low=1">See all</a></div><div class="tablewrap"><table>
+    <thead><tr><th>{{ ITEM }}</th><th class="r">Left</th></tr></thead>
+    <tbody>{% for b in low_books %}<tr><td><a href="{% url 'edit_book' b.pk %}">{{ b.title }}</a></td><td class="r neg">{{ b.stock|num }}</td></tr>
+    {% empty %}<tr><td colspan="2" class="empty">Every {{ item }} is above its low-stock level.</td></tr>{% endfor %}</tbody></table></div></div>
+  {% if admin %}<div class="card flush"><div class="card-head"><h2>Most money in stock</h2><a href="{% url 'stock_list' %}">Open stock</a></div><div class="tablewrap"><table>
+    <thead><tr><th>{{ ITEM }}</th><th class="r">Qty</th><th class="r">Value at cost</th></tr></thead>
+    <tbody>{% for b in top_value %}<tr><td>{{ b.title }}</td><td class="r">{{ b.stock|num }}</td><td class="r">{{ b.stock_value|money }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="empty">No {{ items }} yet.</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+</div></section>
+<section class="panel" id="p-receivable"><div class="card flush"><div class="card-head"><h2>Who owes us most</h2><a href="{% url 'receivable' %}">Open receivable</a></div><div class="tablewrap"><table>
+  <thead><tr><th>Client</th><th class="r">Due</th><th></th></tr></thead>
+  <tbody>{% for c, due in debtors %}<tr><td><a href="{% url 'client_detail' c.pk %}">{{ c.name }}</a></td><td class="r neg">{{ due|money }}</td><td class="right"><a class="btn sm" href="{% url 'client_receive' c.pk %}">Receive payment</a></td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">Nobody owes anything.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% if admin %}
+<section class="panel" id="p-payable"><div class="card flush"><div class="card-head"><h2>Who we owe most</h2><a href="{% url 'payable' %}">Open payable</a></div><div class="tablewrap"><table>
+  <thead><tr><th>Supplier</th><th class="r">Owed</th><th></th></tr></thead>
+  <tbody>{% for s, due in creditors %}<tr><td><a href="{% url 'supplier_detail' s.pk %}">{{ s.name }}</a></td><td class="r neg">{{ due|money }}</td><td class="right"><a class="btn sm" href="{% url 'supplier_pay' s.pk %}">Make payment</a></td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">You don't owe any supplier.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% endif %}
+<section class="panel" id="p-clients"><div class="card flush"><div class="card-head"><h2>Newest clients</h2><a href="{% url 'client_list' %}">All clients</a></div><div class="tablewrap"><table>
+  <thead><tr><th>Name</th><th>Phone</th><th>Joined</th><th></th></tr></thead>
+  <tbody>{% for c in clients %}<tr><td><a href="{% url 'client_detail' c.pk %}">{{ c.name }}</a></td><td>{{ c.phone|default:"-" }}</td><td>{{ c.created_at|date:"d M Y" }}</td><td>{% if c.self_registered %}<span class="badge warn">Signed up online</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">No clients yet. <a href="{% url 'client_add' %}">Add one</a>.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var tiles = document.querySelectorAll('#tiles .tile');
+  tiles.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tiles.forEach(function (o) { o.setAttribute('aria-pressed', o === t ? 'true' : 'false'); });
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('open', p.id === t.dataset.panel); });
+    });
+  });
+})();
+</script>
+{% endblock %}

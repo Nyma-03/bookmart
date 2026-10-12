@@ -1,0 +1,2 @@
+<div class="tabs no-print"><a href="{% url 'receivable' %}" class="{% if tab == 'receivable' %}on{% endif %}">Receivable - customers owe us</a>
+{% if is_admin %}<a href="{% url 'payable' %}" class="{% if tab == 'payable' %}on{% endif %}">Payable - we owe suppliers</a>{% endif %}</div>

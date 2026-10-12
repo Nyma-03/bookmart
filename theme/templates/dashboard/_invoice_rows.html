@@ -1,0 +1,7 @@
+{% load money %}<div class="tablewrap"><table>
+  <thead><tr><th>Bill</th><th>Client</th><th>Date</th><th class="r">Total</th><th class="r">Due</th><th>Status</th></tr></thead>
+  <tbody>{% for i in rows %}<tr><td><a href="{% url 'invoice_detail' i.pk %}">{{ i.number }}</a></td><td>{{ i.client.name }}</td><td>{{ i.date|date:"d M" }}</td>
+    <td class="r">{{ i.total|money }}</td><td class="r {% if i.due > 0 %}neg{% endif %}">{{ i.due|money }}</td>
+    <td><span class="badge {{ i.payment_status|status_class }}">{{ i.payment_status }}</span></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No bills in this period. <a href="{% url 'create_sale' %}">Make one</a>.</td></tr>{% endfor %}</tbody>
+</table></div>

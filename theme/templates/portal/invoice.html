@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{{ invoice.number }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ invoice.number }}</h1></div><div class="row"><button class="btn ghost" onclick="window.print()">Print</button><a class="btn ghost" href="{% url 'portal_home' %}">Back</a></div></div>
+{% include 'partials/invoice_document.html' %}
+{% endblock %}

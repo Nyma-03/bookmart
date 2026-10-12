@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Create buyer account{% endblock %}
+{% block bare %}
+<form method="post" class="card">{% csrf_token %}
+  <h1>Create your account with {{ company.name }}</h1>
+  <p class="muted" style="margin:.3rem 0 1rem">See what you bought, what you paid and what is left, with a receipt for every payment. The shop sees your details straight away.</p>
+  {% for field in form %}
+  <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.help_text %}<span class="help">{{ field.help_text|safe }}</span>{% endif %}{{ field.errors }}</div>
+  {% endfor %}
+  <button class="btn" style="width:100%;justify-content:center" type="submit">Create account</button>
+  <p class="muted" style="margin:1rem 0 0;text-align:center">Already have one? <a href="{% url 'login' %}">Sign in</a></p>
+</form>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Clients{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Clients</h1><p>Everyone you sell to, with what they bought and what they still owe.</p></div><a class="btn" href="{% url 'client_add' %}">Add a client</a></div>
+<form class="filters" method="get">
+  <div style="min-width:240px"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Name or phone"></div>
+  <div class="checkrow" style="padding-bottom:.5rem"><input type="checkbox" id="owing" name="owing" value="1" {% if owing %}checked{% endif %}><label for="owing">Only clients who owe</label></div>
+  <button class="btn ghost" type="submit">Filter</button>
+</form>
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>Client</th><th>Phone</th><th class="r">Bought</th><th class="r">Paid</th><th class="r">Due</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><a href="{% url 'client_detail' r.client.pk %}"><b>{{ r.client.name }}</b></a>{% if r.client.self_registered %} <span class="badge warn">signed up online</span>{% endif %}{% if r.client.user_id %} <span class="badge muted">has login</span>{% endif %}</td>
+      <td>{{ r.client.phone|default:"-" }}</td><td class="r">{{ r.billed|money }}</td><td class="r">{{ r.paid|money }}</td>
+      <td class="r {% if r.due > 0 %}neg{% endif %}">{{ r.due|money }}</td>
+      <td class="right nowrap"><a class="btn ghost sm" href="{% url 'create_sale' %}?client={{ r.client.pk }}">New bill</a></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No clients found. <a href="{% url 'client_add' %}">Add one</a>.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

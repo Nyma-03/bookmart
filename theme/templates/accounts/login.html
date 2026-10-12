@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Sign in{% endblock %}
+{% block bare %}
+<form method="post" class="card">{% csrf_token %}
+  <h1 style="margin-bottom:1rem">Sign in</h1>
+  {% for e in form.non_field_errors %}<div class="toast error">{{ e }}</div>{% endfor %}
+  <div class="field"><label>Sign in as</label>
+    <div class="seg" role="radiogroup" style="width:100%">
+      {% for value, label in form.fields.login_as.choices %}
+      <input type="radio" name="login_as" id="as-{{ value }}" value="{{ value }}" {% if form.login_as.value == value or not form.login_as.value and value == request.GET.as|default:'owner' %}checked{% endif %}>
+      <label for="as-{{ value }}" style="flex:1;text-align:center">{{ label }}</label>
+      {% endfor %}
+    </div></div>
+  <div class="field"><label for="id_username">Username</label><input type="text" name="username" id="id_username" autofocus autocomplete="username" required value="{{ form.username.value|default:'' }}"></div>
+  <div class="field"><label for="id_password">Password</label><input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn" style="width:100%;justify-content:center" type="submit">Sign in</button>
+  <p class="muted" style="margin:1rem 0 0;text-align:center">Employees: your owner creates your login. Buyers: ask the shop for your sign-up link.</p>
+</form>
+{% endblock %}

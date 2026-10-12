@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}{{ supplier.name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ supplier.name }}</h1><p>{{ supplier.phone|default:"No phone" }}{% if supplier.address %} - {{ supplier.address }}{% endif %}</p></div>
+  <div class="row"><a class="btn" href="{% url 'purchase_create' %}?supplier={{ supplier.pk }}">New purchase</a><a class="btn dark" href="{% url 'supplier_pay' supplier.pk %}">Make payment</a><a class="btn ghost" href="{% url 'supplier_edit' supplier.pk %}">Edit</a></div></div>
+<div class="tiles mb">
+  <div class="tile due"><div class="k">We owe now (all time)</div><div class="v">{{ balance|money }}</div></div>
+  <div class="tile"><div class="k">Purchased in this period</div><div class="v">{{ total|money }}</div></div>
+  <div class="tile"><div class="k">Paid on those</div><div class="v">{{ paid|money }}</div></div>
+  <div class="tile"><div class="k">Still unpaid on those</div><div class="v">{{ due|money }}</div></div>
+</div>
+{% include 'partials/period_filter.html' %}
+<div class="card flush"><div class="card-head"><h2>{{ ITEMS }} supplied</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>{{ ITEM }}</th><th class="r">Quantity</th><th class="r">Cost</th></tr></thead>
+  <tbody>{% for b in books %}<tr><td>{{ b.book__title }}</td><td class="r">{{ b.qty|num }}</td><td class="r">{{ b.amount|money }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">Nothing bought in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card flush mt"><div class="card-head"><h2>Purchases</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Purchase</th><th>Date</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Owed</th><th>Status</th></tr></thead>
+  <tbody>{% for p in purchases %}<tr><td><a href="{% url 'purchase_detail' p.pk %}">{{ p.number }}</a></td><td>{{ p.date|date:"d M Y" }}</td><td class="r">{{ p.total|money }}</td><td class="r">{{ p.paid|money }}</td>
+    <td class="r {% if p.due > 0 %}neg{% endif %}">{{ p.due|money }}</td><td><span class="badge {{ p.payment_status|status_class }}">{{ p.payment_status }}</span></td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No purchases in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card flush mt"><div class="card-head"><h2>Payments made</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Voucher</th><th>Date</th><th>How</th><th class="r">Amount</th><th class="r">Owed after</th></tr></thead>
+  <tbody>{% for p in payments %}<tr><td>{{ p.voucher_no }}</td><td>{{ p.date|date:"d M Y" }}</td><td>{{ p.get_method_display }}</td><td class="r">{{ p.amount|money }}</td><td class="r">{{ p.balance_after|money }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No payments in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

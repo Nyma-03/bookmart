@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if is_owner %}Messages{% else %}Ask the owner{% endif %}</h1>
+  <p>{% if is_owner %}Problems and questions from your team and buyers show up here.{% else %}Stuck on something? Write it here instead of calling. The owner will reply in this chat.{% endif %}</p></div></div>
+<div class="chat {% if not is_owner %}single{% endif %}">
+  {% if is_owner %}
+  <div class="card threads flush">
+    {% for t in threads %}<a href="?t={{ t.pk }}" class="{% if active and active.pk == t.pk %}on{% endif %}"><span>{{ t.user.get_full_name|default:t.user.username }}<br><small class="muted">{{ t.user.profile.get_role_display }}{% if t.resolved %} - solved{% endif %}</small></span>{% if t.unread %}<span class="pill" style="align-self:center">{{ t.unread }}</span>{% endif %}</a>
+    {% empty %}<p class="empty">No messages yet.</p>{% endfor %}
+    {% if without %}<form method="post" action="{% url 'chat_start' %}" style="padding:.8rem 1rem">{% csrf_token %}<label for="u">Start a chat with</label><div class="row" style="flex-wrap:nowrap"><select name="user" id="u">{% for u in without %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select><button class="btn ghost sm">Start</button></div></form>{% endif %}
+  </div>
+  {% endif %}
+  {% if active %}
+  <div class="card convo" id="convo" data-thread="{{ active.pk }}" data-poll="{% url 'chat_poll' active.pk %}" data-send="{% url 'chat_send' active.pk %}">
+    <div class="convo-head"><div><b>{% if is_owner %}{{ active.user.get_full_name|default:active.user.username }}{% else %}The owner{% endif %}</b>
+      {% if active.resolved %}<span class="badge ok">Solved</span>{% endif %}</div>
+      {% if is_owner %}<form method="post" action="{% url 'chat_resolve' active.pk %}">{% csrf_token %}<button class="btn ghost sm">{% if active.resolved %}Re-open{% else %}Mark as solved{% endif %}</button></form>{% endif %}</div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <form class="composer" id="composer">{% csrf_token %}<textarea name="body" id="body" placeholder="Write your problem or question..." required maxlength="2000"></textarea><button class="btn" type="submit">Send</button></form>
+  </div>
+  {% else %}<div class="card empty">Pick a conversation on the left.</div>{% endif %}
+</div>
+{% if active %}<script type="application/json" id="first">{{ first_json|safe }}</script>{% endif %}
+{% endblock %}
+{% block scripts %}{% if active %}<script>
+(function () {
+  var convo = document.getElementById('convo'), box = document.getElementById('msgs'), body = document.getElementById('body');
+  var last = 0, token = document.querySelector('#composer [name=csrfmiddlewaretoken]').value;
+  function add(m) {
+    if (m.id <= last) return;
+    last = m.id;
+    var d = document.createElement('div'); d.className = 'msg' + (m.mine ? ' mine' : '');
+    d.textContent = m.body;
+    var s = document.createElement('small'); s.textContent = m.who + ' - ' + m.time; d.appendChild(s);
+    box.appendChild(d);
+  }
+  function show(list) { var stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80 || last === 0;
+    list.forEach(add); if (stick) box.scrollTop = box.scrollHeight; }
+  function poll() {
+    fetch(convo.dataset.poll + '?after=' + last, { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (d) { show(d.messages); }).catch(function () {});
+  }
+  document.getElementById('composer').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = body.value.trim(); if (!text) return;
+    var fd = new FormData(); fd.append('body', text);
+    fetch(convo.dataset.send, { method: 'POST', body: fd, headers: { 'X-CSRFToken': token }, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.message) { show([d.message]); body.value = ''; } });
+  });
+  body.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('composer').requestSubmit(); } });
+  show(JSON.parse(document.getElementById('first').textContent));
+  setInterval(poll, 4000);
+})();
+</script>{% endif %}{% endblock %}

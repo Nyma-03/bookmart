@@ -1,0 +1,36 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}{% if purchase %}Edit draft {{ purchase.number }}{% else %}New purchase{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if purchase %}Edit draft {{ purchase.number }}{% else %}New purchase{% endif %}</h1>
+  <p>Click the {{ items }} you received and set what each cost. Stock goes up only when you confirm.</p></div></div>
+<form method="post" id="bill" data-kind="purchase" novalidate>{% csrf_token %}
+<div class="bill-grid">
+  {% include 'partials/bill_lines.html' %}
+  <section class="card slip">
+    <div class="slip-head">
+      <div class="field"><label for="supplier">Supplier</label>
+        <select name="supplier" id="supplier" required><option value="">Choose a supplier</option>{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select>
+        <span class="help"><a href="{% url 'supplier_add' %}?next={% url 'purchase_create' %}">Add a new supplier</a></span></div>
+      <div class="field"><label for="date">Purchase date</label><input type="date" name="date" id="date"></div>
+      <div class="field"><label for="note">Note (optional)</label><input type="text" name="note" id="note" maxlength="200"></div>
+    </div>
+    <div class="tablewrap"><table class="lines"><thead><tr><th>{{ ITEM }}</th><th class="r" style="width:90px">Qty</th><th class="r" style="width:120px">Cost each</th><th class="r" style="width:120px">Amount</th><th style="width:36px"></th></tr></thead>
+      <tbody id="lines"></tbody></table>
+      <p class="empty" id="noLines">No {{ items }} yet. Click a {{ item }} on the left to add it.</p></div>
+    <div class="slip-foot">
+      <div class="grid2"><div class="field"><label for="paid">Paid to supplier now</label><input type="number" step="0.01" min="0" name="paid" id="paid" value="0"></div>
+        <div class="field"><label for="method">Paid by</label><select name="method" id="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <span class="help" style="grid-column:1/-1">Whatever is left becomes payable to this supplier. Each {{ item }}'s cost price is updated to the average of old and new cost.</span></div>
+      <dl class="kv totals"><dt>Subtotal</dt><dd id="subtotal">৳0.00</dd><div class="sep"></div><dt>Total</dt><dd class="grand" id="total">৳0.00</dd><dt>Left to pay</dt><dd id="due" class="neg">৳0.00</dd></dl>
+    </div>
+    <div class="slip-actions">
+      {% if purchase %}<a class="btn ghost" href="{% url 'purchase_detail' purchase.pk %}">Cancel</a>{% endif %}
+      <button class="btn ghost" type="submit" name="action" value="draft">Save as draft</button>
+      <button class="btn" type="submit" name="action" value="confirm">Confirm purchase</button>
+    </div>
+  </section>
+</div></form>
+<script type="application/json" id="books-data">{{ books_json|safe }}</script>
+<script type="application/json" id="state-data">{{ state_json|safe }}</script>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'js/billing.js' %}"></script>{% endblock %}

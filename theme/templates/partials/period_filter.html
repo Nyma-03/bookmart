@@ -1,0 +1,10 @@
+<form class="period no-print" method="get">
+  <div class="chips">{% for p in period.presets %}<a class="chip {% if p.active %}on{% endif %}" href="{{ p.url }}">{{ p.label }}</a>{% endfor %}</div>
+  <div class="range">
+    {% for k, v in period.extra %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label>From<br><input type="date" name="from" value="{{ period.start|date:'Y-m-d' }}"></label>
+    <label>To<br><input type="date" name="to" value="{{ period.end|date:'Y-m-d' }}"></label>
+    <button class="btn ghost" type="submit">Show</button>
+  </div>
+  <p class="showing">Showing: <b>{{ period.label }}</b></p>
+</form>

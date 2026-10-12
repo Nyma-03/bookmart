@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ title }}</h1></div>
+<form method="post" enctype="multipart/form-data" class="card form-card">{% csrf_token %}
+  {% for field in form %}
+  {% if new and field.name == 'owner_name' %}<h2 style="margin:1.2rem 0 .6rem">Owner login</h2><p class="muted" style="margin-top:-.4rem">A password is made for you and shown once after saving.</p>{% endif %}
+  <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>
+  {% endfor %}
+  <button class="btn" type="submit">{% if new %}Create company{% else %}Save{% endif %}</button> <a class="btn ghost" href="{% url 'platform_home' %}">Cancel</a>
+</form>
+{% endblock %}

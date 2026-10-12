@@ -1,0 +1,7 @@
+{% load money %}
+{# Book picker (left) + bill lines (right). Driven by static/js/billing.js #}
+<section class="card picker no-print" aria-label="Pick items">
+  <label for="bookSearch">Click a {{ item }} to add it</label>
+  <input type="search" id="bookSearch" placeholder="Search by name" autocomplete="off">
+  <ul id="bookList"></ul>
+</section>

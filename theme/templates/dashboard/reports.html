@@ -1,0 +1,37 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Reports</h1><p>Pick any period: last 15 days, this month, or your own dates.</p></div><div class="row"><button class="btn ghost" onclick="window.print()">Print</button></div></div>
+{% include 'partials/period_filter.html' %}
+<div class="tiles mb">
+  <div class="tile"><div class="k">Net sales</div><div class="v">{{ s.net|money }}</div><div class="s">{{ s.count }} bill{{ s.count|pluralize }}</div></div>
+  <div class="tile"><div class="k">Gross profit</div><div class="v {% if s.profit < 0 %}neg{% endif %}">{{ s.profit|money }}</div><div class="s">sales minus cost of {{ items }} sold</div></div>
+  <div class="tile"><div class="k">Purchases</div><div class="v">{{ s.purchases|money }}</div><div class="s">{{ s.purchase_count }} purchase{{ s.purchase_count|pluralize }}</div></div>
+  <div class="tile"><div class="k">Cash in minus cash out</div><div class="v {% if s.net_cash < 0 %}neg{% endif %}">{{ s.net_cash|money }}</div><div class="s">received - paid to suppliers</div></div>
+</div>
+<div class="two">
+  <div class="card"><h2>Sales</h2><dl class="kv">
+    <dt>{{ ITEMS }} sold at list value</dt><dd>{{ s.gross|money }}</dd><dt>Discounts given</dt><dd>- {{ s.discount|money }}</dd>
+    <div class="sep"></div><dt>Net sales</dt><dd>{{ s.net|money }}</dd>
+    <dt>of which cash sales</dt><dd>{{ s.cash|money }}</dd><dt>of which credit sales</dt><dd>{{ s.credit|money }}</dd>
+    <div class="sep"></div><dt>Cost of {{ items }} sold</dt><dd>{{ s.cogs|money }}</dd><dt>Gross profit</dt><dd class="{% if s.profit >= 0 %}pos{% else %}neg{% endif %}">{{ s.profit|money }}</dd></dl></div>
+  <div class="card"><h2>Money movement</h2><dl class="kv">
+    <dt>Received from clients</dt><dd class="pos">{{ s.collected|money }}</dd><dt>Paid to suppliers</dt><dd class="neg">{{ s.paid_out|money }}</dd>
+    <div class="sep"></div><dt>Net</dt><dd>{{ s.net_cash|money }}</dd></dl>
+    <h3 style="margin-top:1.2rem">Sales by day</h3>
+    {% for d in daily %}<div class="row" style="margin:.25rem 0"><span class="muted nowrap" style="width:4.5rem">{{ d.date|date:"d M" }}</span><div class="bar grow"><i style="width:{{ d.pct }}%"></i></div><span class="nowrap" style="width:7rem;text-align:right">{{ d.t|money }}</span></div>
+    {% empty %}<p class="muted">No sales in this period.</p>{% endfor %}</div>
+</div>
+<div class="card flush mt"><div class="card-head"><h2>{{ ITEMS }} sold</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>{{ ITEM }}</th><th class="r">Qty sold</th><th class="r">Sales</th><th class="r">Profit</th></tr></thead>
+  <tbody>{% for r in sold %}<tr><td>{{ r.book__title }}</td><td class="r">{{ r.qty|num }}</td><td class="r">{{ r.amount|money }}</td><td class="r">{{ r.profit|money }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">Nothing sold in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card flush mt"><div class="card-head"><h2>{{ ITEMS }} bought from suppliers</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>{{ ITEM }}</th><th class="r">Qty bought</th><th class="r">Cost</th></tr></thead>
+  <tbody>{% for r in bought %}<tr><td>{{ r.book__title }}</td><td class="r">{{ r.qty|num }}</td><td class="r">{{ r.amount|money }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">No purchases in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card flush mt"><div class="card-head"><h2>Biggest clients</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Client</th><th class="r">Bought</th><th class="r">Paid</th><th class="r">Due</th></tr></thead>
+  <tbody>{% for r in top_clients %}<tr><td><a href="{% url 'client_detail' r.client_id %}">{{ r.client__name }}</a></td><td class="r">{{ r.billed|money }}</td><td class="r">{{ r.paid|money }}</td><td class="r {% if r.due > 0 %}neg{% endif %}">{{ r.due|money }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">No sales in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

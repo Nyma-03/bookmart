@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Companies{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Companies</h1><p>Every business using {{ PLATFORM_NAME }}. Their data is separate; you only see counts here.</p></div><a class="btn" href="{% url 'platform_company_add' %}">Add a company</a></div>
+<div class="tiles mb"><div class="tile"><div class="k">Companies</div><div class="v">{{ rows|length }}</div></div>
+  <div class="tile"><div class="k">Active</div><div class="v">{{ active }}</div></div>
+  <div class="tile due"><div class="k">Blocked</div><div class="v">{{ blocked }}</div></div></div>
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>Company</th><th>Owner</th><th class="r">Employees</th><th class="r">Buyers</th><th class="r">Bills</th><th>Last activity</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td>{% if r.company.logo %}<img src="{{ r.company.logo.url }}" alt="" style="height:1.4rem;vertical-align:middle;margin-right:.4rem">{% endif %}<b>{{ r.company.name }}</b><br><span class="muted">sells {{ r.company.item_plural|lower }} - /join/{{ r.company.slug }}/</span></td>
+      <td>{{ r.owner.get_full_name|default:"-" }}<br><span class="muted">{{ r.owner.username }}</span></td>
+      <td class="r">{{ r.staff }}</td><td class="r">{{ r.buyers }}</td><td class="r">{{ r.invoices }}</td>
+      <td>{{ r.last|date:"d M Y"|default:"-" }}</td>
+      <td>{% if r.company.is_active %}<span class="badge ok">Active</span>{% else %}<span class="badge bad">Blocked</span>{% if r.company.blocked_reason %}<br><span class="muted">{{ r.company.blocked_reason }}</span>{% endif %}{% endif %}</td>
+      <td class="right nowrap">
+        <a class="btn ghost sm" href="{% url 'platform_company_edit' r.company.pk %}">Edit</a>
+        <form method="post" action="{% url 'platform_company_reset' r.company.pk %}" style="display:inline" onsubmit="return confirm('Make a new password for this owner?')">{% csrf_token %}<button class="btn ghost sm">Reset owner password</button></form>
+        {% if r.company.is_active %}
+        <form method="post" action="{% url 'platform_company_block' r.company.pk %}" style="display:inline" onsubmit="this.reason.value = prompt('Why are you blocking this company? (shown to them, optional)') || ''; return confirm('Block {{ r.company.name|escapejs }}? Everyone in it is signed out.')">{% csrf_token %}<input type="hidden" name="reason"><button class="btn danger sm">Block</button></form>
+        {% else %}
+        <form method="post" action="{% url 'platform_company_block' r.company.pk %}" style="display:inline">{% csrf_token %}<button class="btn sm">Unblock</button></form>{% endif %}
+      </td></tr>
+  {% empty %}<tr><td colspan="8" class="empty">No companies yet. <a href="{% url 'platform_company_add' %}">Add the first one</a>.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

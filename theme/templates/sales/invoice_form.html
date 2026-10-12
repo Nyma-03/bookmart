@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}{% if invoice %}Edit draft {{ invoice.number }}{% else %}New bill{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if invoice %}Edit draft {{ invoice.number }}{% else %}New bill{% endif %}</h1>
+  <p>Click {{ items }} on the left. Prices come from the {{ item }}'s selling price. Stock changes only when you confirm the sale.</p></div></div>
+<form method="post" id="bill" data-kind="sale" novalidate>{% csrf_token %}
+<div class="bill-grid">
+  {% include 'partials/bill_lines.html' %}
+  <section class="card slip">
+    <div class="slip-head">
+      <div class="field"><label for="client">Client</label>
+        <select name="client" id="client" required><option value="">Choose a client</option>{% for c in clients %}<option value="{{ c.pk }}">{{ c.name }}{% if c.phone %} - {{ c.phone }}{% endif %}</option>{% endfor %}</select>
+        <span class="help"><a href="{% url 'client_add' %}?next={% url 'create_sale' %}">Add a new client</a></span></div>
+      <div class="field"><label for="date">Bill date</label><input type="date" name="date" id="date"></div>
+      <div class="field"><label>Sale type</label><div class="seg" role="radiogroup">
+        <input type="radio" name="payment_type" id="pt-cash" value="cash"><label for="pt-cash">Cash</label>
+        <input type="radio" name="payment_type" id="pt-credit" value="credit"><label for="pt-credit">Credit</label></div></div>
+    </div>
+    <div class="tablewrap"><table class="lines"><thead><tr><th>{{ ITEM }}</th><th class="r" style="width:90px">Qty</th><th class="r" style="width:120px">Price</th><th class="r" style="width:120px">Amount</th><th style="width:36px"></th></tr></thead>
+      <tbody id="lines"></tbody></table>
+      <p class="empty" id="noLines">No {{ items }} yet. Click a {{ item }} on the left to add it.</p></div>
+    <div class="slip-foot">
+      <div><div class="field"><label for="note">Note (optional)</label><input type="text" name="note" id="note" maxlength="200"></div>
+        <div id="paidBox" class="hidden"><div class="grid2"><div class="field"><label for="paid">Paid now</label><input type="number" step="0.01" min="0" name="paid" id="paid" value="0"></div>
+          <div class="field"><label for="method">Paid by</label><select name="method" id="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></div>
+          <span class="help">Whatever is left becomes receivable from this client.</span></div>
+        <p id="cashNote" class="muted" style="margin:0">Cash sale: the full amount is received now.</p></div>
+      <dl class="kv totals">
+        <dt>Subtotal</dt><dd id="subtotal">৳0.00</dd>
+        <dt><label for="discount" style="margin:0;font-weight:400;font-size:inherit;color:inherit">Discount</label></dt><dd><input type="number" step="0.01" min="0" name="discount" id="discount" value="0"></dd>
+        <div class="sep"></div><dt>Total</dt><dd class="grand" id="total">৳0.00</dd>
+        <dt>Left to pay</dt><dd id="due" class="neg">৳0.00</dd>
+      </dl>
+    </div>
+    <div class="slip-actions">
+      {% if invoice %}<a class="btn ghost" href="{% url 'invoice_detail' invoice.pk %}">Cancel</a>{% endif %}
+      <button class="btn ghost" type="submit" name="action" value="draft">Save as draft</button>
+      <button class="btn" type="submit" name="action" value="confirm">Confirm sale</button>
+    </div>
+  </section>
+</div></form>
+<script type="application/json" id="books-data">{{ books_json|safe }}</script>
+<script type="application/json" id="state-data">{{ state_json|safe }}</script>
+{% endblock %}
+{% block scripts %}{% load static %}<script src="{% static 'js/billing.js' %}"></script>{% endblock %}

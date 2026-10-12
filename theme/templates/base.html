@@ -1,0 +1,89 @@
+{% load static money %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ company.name|default:PLATFORM_NAME }}{% endblock %} - {{ company.name|default:PLATFORM_NAME }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  <link rel="manifest" href="{% url 'manifest' %}" crossorigin="use-credentials">
+  <meta name="theme-color" content="#12302f">
+  <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="/pwa/icon/{% if company %}{{ company.pk }}{% else %}0{% endif %}/192.png">
+</head>
+<body>
+{% if request.user.is_authenticated %}
+{% with u=request.resolver_match.url_name %}
+<div class="shell">
+  <aside class="side no-print">
+    <a class="brand" href="{% url 'home' %}">{% include 'partials/brand.html' with c=company %}</a>
+    <nav>
+    {% if is_platform %}
+      <a href="{% url 'platform_home' %}" class="{% if u == 'platform_home' or u == 'platform_company_edit' %}on{% endif %}">Companies</a>
+      <a href="{% url 'platform_company_add' %}" class="{% if u == 'platform_company_add' %}on{% endif %}">Add a company</a>
+    {% elif is_staff_role %}
+      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">Dashboard</a>
+      <div class="group">Selling</div>
+      <a href="{% url 'create_sale' %}" class="{% if u == 'create_sale' or u == 'edit_invoice' %}on{% endif %}">New bill</a>
+      <a href="{% url 'sales_list' %}" class="{% if u == 'sales_list' or u == 'invoice_detail' %}on{% endif %}">Sales &amp; bills</a>
+      <a href="{% url 'payment_list' %}" class="{% if u == 'payment_list' or u == 'payment_detail' %}on{% endif %}">Payments received</a>
+      <a href="{% url 'client_list' %}" class="{% if u|slice:':7' == 'client_' %}on{% endif %}">Clients</a>
+      <div class="group">Stock</div>
+      <a href="{% url 'stock_list' %}" class="{% if u == 'stock_list' or u == 'add_book' or u == 'edit_book' %}on{% endif %}">{{ ITEMS }} &amp; stock</a>
+      {% if is_admin %}
+      <a href="{% url 'purchase_list' %}" class="{% if u|slice:':9' == 'purchase_' %}on{% endif %}">Purchases</a>
+      <a href="{% url 'supplier_list' %}" class="{% if u|slice:':9' == 'supplier_' %}on{% endif %}">Suppliers</a>
+      {% endif %}
+      <div class="group">Money</div>
+      <a href="{% url 'receivable' %}" class="{% if u == 'receivable' %}on{% endif %}">Receivable</a>
+      {% if is_admin %}
+      <a href="{% url 'payable' %}" class="{% if u == 'payable' %}on{% endif %}">Payable</a>
+      <a href="{% url 'reports' %}" class="{% if u == 'reports' %}on{% endif %}">Reports</a>
+      {% endif %}
+      <div class="group">Help</div>
+      <a href="{% url 'chat' %}" class="{% if u|slice:':4' == 'chat' %}on{% endif %}">{% if is_admin %}Messages{% else %}Ask the owner{% endif %}{% if chat_unread %}<span class="pill">{{ chat_unread }}</span>{% endif %}</a>
+      {% if is_admin %}<a href="{% url 'team' %}" class="{% if u|slice:':4' == 'team' %}on{% endif %}">Team</a>
+      <a href="{% url 'company_settings' %}" class="{% if u == 'company_settings' %}on{% endif %}">Company &amp; logo</a>{% endif %}
+    {% else %}
+      <a href="{% url 'portal_home' %}" class="{% if u == 'portal_home' or u == 'portal_invoice' %}on{% endif %}">My purchases</a>
+      <a href="{% url 'portal_payments' %}" class="{% if u == 'portal_payments' or u == 'portal_receipt' %}on{% endif %}">My payments</a>
+      <a href="{% url 'chat' %}" class="{% if u|slice:':4' == 'chat' %}on{% endif %}">Message the shop{% if chat_unread %}<span class="pill">{{ chat_unread }}</span>{% endif %}</a>
+    {% endif %}
+    </nav>
+    <div class="who">
+      <div>{{ request.user.get_full_name|default:request.user.username }}<br><span class="muted" style="color:#79a29b">{% if is_platform %}Platform operator{% elif is_admin %}Owner{% elif is_employee %}Employee{% else %}Buyer{% endif %}{% if company and not is_buyer %} - {{ company.name }}{% endif %}</span></div>
+      <button type="button" id="installApp" class="btn sm hidden no-print" onclick="installApp()" style="margin:.5rem 0;text-decoration:none;color:#2a1d00">Install app on this device</button>
+      <form method="post" action="{% url 'logout' %}" style="margin-top:.4rem">{% csrf_token %}
+        <a href="{% url 'password_change' %}">Password</a>
+        {% if request.user.is_superuser %}<a href="/django-admin/">Data admin</a>{% endif %}
+        <button type="submit">Sign out</button>
+      </form>
+    </div>
+  </aside>
+  <main class="main">
+    {% for m in messages %}<div class="toast {% if m.tags == 'error' %}error{% endif %}" role="status">{{ m }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endwith %}
+{% else %}
+<div class="bare"><div class="box">
+  <a class="brand" href="/" style="text-decoration:none">{% include 'partials/brand.html' with c=company %}</a>
+  {% for m in messages %}<div class="toast {% if m.tags == 'error' %}error{% endif %}">{{ m }}</div>{% endfor %}
+  {% block bare %}{% endblock %}
+</div></div>
+{% endif %}
+{% block scripts %}{% endblock %}
+<script>
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js'); }); }
+var installEvent = null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault(); installEvent = e;
+  var b = document.getElementById('installApp'); if (b) b.classList.remove('hidden');
+});
+function installApp() { if (installEvent) { installEvent.prompt(); installEvent = null; document.getElementById('installApp').classList.add('hidden'); } }
+</script>
+</body>
+</html>

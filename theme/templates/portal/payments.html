@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}My payments{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My payments</h1><p>A receipt for every payment you made.</p></div></div>
+{% include 'partials/period_filter.html' %}
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>Receipt</th><th>Date</th><th>How</th><th class="r">Amount</th><th class="r">Remaining after</th></tr></thead>
+  <tbody>{% for p in payments %}<tr><td><a href="{% url 'portal_receipt' p.pk %}"><b>{{ p.receipt_no }}</b></a></td><td>{{ p.date|date:"d M Y" }}</td><td>{{ p.get_method_display }}</td><td class="r">{{ p.amount|money }}</td><td class="r">{{ p.balance_after|money }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No payments in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% load money %}
+<article class="doc">
+  <div class="doc-head">
+    <div class="shop">{% if payment.company.logo %}<img class="logo" src="{{ payment.company.logo.url }}" alt=""> {% endif %}<b>{{ payment.company.name }}</b><div class="muted">{{ payment.company.address }}<br>{{ payment.company.phone }}</div></div>
+    <div class="num">
+      <div class="muted">Payment receipt</div><div class="big">{{ payment.receipt_no }}</div>
+      <div>{{ payment.date|date:"d M Y" }}</div>
+    </div>
+  </div>
+  <div class="to"><span class="muted">Received from</span><br><b>{{ payment.client.name }}</b>{% if payment.client.phone %}<br>{{ payment.client.phone }}{% endif %}</div>
+  <table>
+    <thead><tr><th>Applied to bill</th><th>Bill date</th><th class="r">Bill total</th><th class="r">Amount applied</th></tr></thead>
+    <tbody>{% for a in allocations %}
+      <tr><td>{% if is_buyer %}<a href="{% url 'portal_invoice' a.invoice.pk %}">{{ a.invoice.number }}</a>{% else %}<a href="{% url 'invoice_detail' a.invoice.pk %}">{{ a.invoice.number }}</a>{% endif %}</td>
+          <td>{{ a.invoice.date|date:"d M Y" }}</td><td class="r">{{ a.invoice.total|money }}</td><td class="r">{{ a.amount|money }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  <div class="sum"><dl class="kv">
+    <dt>Total due before this payment</dt><dd>{{ payment.balance_before|money }}</dd>
+    <dt>Paid now ({{ payment.get_method_display }})</dt><dd class="pos">{{ payment.amount|money }}</dd>
+    <div class="sep"></div>
+    <dt style="font-size:1.1rem;color:var(--text)">Remaining due</dt><dd style="font-size:1.1rem" class="{% if payment.balance_after > 0 %}neg{% endif %}">{{ payment.balance_after|money }}</dd>
+  </dl></div>
+  <div class="doc-foot">{% if payment.note %}{{ payment.note }}. {% endif %}This receipt confirms money received. Thank you.</div>
+</article>

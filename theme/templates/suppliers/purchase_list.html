@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Purchases{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Purchases</h1><p>{{ ITEMS }} bought from suppliers. Confirming a purchase adds the {{ items }} to stock.</p></div><a class="btn" href="{% url 'purchase_create' %}">New purchase</a></div>
+{% include 'partials/period_filter.html' %}
+<form class="filters" method="get"><input type="hidden" name="period" value="{{ period.preset }}">{% if period.preset == 'custom' %}<input type="hidden" name="from" value="{{ period.start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ period.end|date:'Y-m-d' }}">{% endif %}
+  <div><label for="supplier">Supplier</label><select name="supplier" id="supplier"><option value="">All suppliers</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if sid == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+  <button class="btn ghost" type="submit">Filter</button></form>
+<div class="tiles mb"><div class="tile"><div class="k">Purchased</div><div class="v">{{ total|money }}</div></div><div class="tile"><div class="k">Paid</div><div class="v">{{ paid|money }}</div></div><div class="tile due"><div class="k">Owed</div><div class="v">{{ due|money }}</div></div></div>
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Owed</th><th>Status</th></tr></thead>
+  <tbody>{% for p in purchases %}<tr><td><a href="{% url 'purchase_detail' p.pk %}"><b>{{ p.number }}</b></a></td><td>{{ p.date|date:"d M Y" }}</td><td>{{ p.supplier.name }}</td>
+    <td class="r">{{ p.total|money }}</td><td class="r">{{ p.paid|money }}</td><td class="r {% if p.status == 'confirmed' and p.due > 0 %}neg{% endif %}">{% if p.status == 'confirmed' %}{{ p.due|money }}{% else %}-{% endif %}</td>
+    <td><span class="badge {{ p.payment_status|status_class }}">{{ p.payment_status }}</span></td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No purchases in this period. <a href="{% url 'purchase_create' %}">Record one</a>.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

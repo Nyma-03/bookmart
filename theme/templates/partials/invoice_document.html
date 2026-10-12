@@ -1,0 +1,36 @@
+{% load money %}
+<article class="doc">
+  <div class="doc-head">
+    <div class="shop">{% if invoice.company.logo %}<img class="logo" src="{{ invoice.company.logo.url }}" alt=""> {% endif %}<b>{{ invoice.company.name }}</b><div class="muted">{{ invoice.company.address }}<br>{{ invoice.company.phone }}</div></div>
+    <div class="num">
+      <div class="muted">Invoice</div><div class="big">{{ invoice.number }}</div>
+      <div>{{ invoice.date|date:"d M Y" }}</div>
+      <div style="margin-top:.5rem"><span class="stamp {{ invoice.payment_status|status_class }}">{{ invoice.payment_status|upper }}</span></div>
+    </div>
+  </div>
+  <div class="to"><span class="muted">Billed to</span><br><b>{{ invoice.client.name }}</b>
+    {% if invoice.client.phone %}<br>{{ invoice.client.phone }}{% endif %}{% if invoice.client.address %}<br>{{ invoice.client.address }}{% endif %}</div>
+  <table>
+    <thead><tr><th>{{ ITEM }}</th><th class="r">Qty</th><th class="r">Price</th><th class="r">Amount</th></tr></thead>
+    <tbody>{% for i in invoice.items.all %}
+      <tr><td>{{ i.book.title }}</td><td class="r">{{ i.quantity|num }}</td><td class="r">{{ i.unit_price|money }}</td><td class="r">{{ i.line_total|money }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  <div class="sum"><dl class="kv">
+    <dt>Subtotal</dt><dd>{{ invoice.subtotal|money }}</dd>
+    {% if invoice.discount %}<dt>Discount</dt><dd>- {{ invoice.discount|money }}</dd>{% endif %}
+    <div class="sep"></div>
+    <dt style="font-size:1.1rem;color:var(--text)">Total</dt><dd style="font-size:1.1rem">{{ invoice.total|money }}</dd>
+    <dt>Paid</dt><dd class="pos">{{ invoice.paid|money }}</dd>
+    <dt>Remaining</dt><dd class="{% if invoice.due > 0 %}neg{% endif %}">{{ invoice.due|money }}</dd>
+  </dl></div>
+  {% if allocations %}
+  <h3 style="margin-top:1.5rem">Payments on this bill</h3>
+  <table><tbody>{% for a in allocations %}
+    <tr><td>{{ a.payment.date|date:"d M Y" }}</td>
+        <td>{% if is_buyer %}<a href="{% url 'portal_receipt' a.payment.pk %}">{{ a.payment.receipt_no }}</a>{% else %}<a href="{% url 'payment_detail' a.payment.pk %}">{{ a.payment.receipt_no }}</a>{% endif %}</td>
+        <td>{{ a.payment.get_method_display }}</td><td class="r">{{ a.amount|money }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% endif %}
+  <div class="doc-foot">{{ invoice.get_payment_type_display }} sale{% if invoice.note %} - {{ invoice.note }}{% endif %}. Thank you for buying from {{ invoice.company.name }}.</div>
+</article>

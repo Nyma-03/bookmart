@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Team{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Team</h1><p>Add each employee here, then give them the username and password. They sign in on the normal login page and choose <b>Employee</b>. Employees can bill, manage stock and clients; they cannot see cost prices, purchases, suppliers, payables or reports.</p></div>
+  <a class="btn" href="{% url 'team_add' %}">Add employee</a></div>
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>Name</th><th>Username</th><th>Phone</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for m in members %}
+    <tr><td>{{ m.get_full_name|default:"-" }}</td><td>{{ m.username }}</td><td>{{ m.profile.phone|default:"-" }}</td>
+      <td>{% if m.is_active %}<span class="badge ok">Active</span>{% else %}<span class="badge muted">Switched off</span>{% endif %}</td>
+      <td class="right nowrap"><form method="post" action="{% url 'team_reset' m.pk %}" style="display:inline">{% csrf_token %}<button class="btn ghost sm">Reset password</button></form>
+        <form method="post" action="{% url 'team_toggle' m.pk %}" style="display:inline">{% csrf_token %}<button class="btn danger sm">{% if m.is_active %}Switch off{% else %}Switch on{% endif %}</button></form></td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">No employees yet. <a href="{% url 'team_add' %}">Add the first one</a>.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

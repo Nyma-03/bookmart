@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Offline{% endblock %}
+{% block bare %}<div class="card" style="text-align:center"><h1>You're offline</h1>
+<p class="muted">Check your internet connection. Your bills and stock are saved safely on the server and will be here when you reconnect.</p>
+<button class="btn" onclick="location.reload()">Try again</button></div>{% endblock %}

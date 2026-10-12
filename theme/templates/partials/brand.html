@@ -1,0 +1,3 @@
+{# c = company or nothing (then the platform name is shown) #}
+{% if c %}{% if c.logo %}<img class="logo" src="{{ c.logo.url }}" alt="">{% endif %}<span class="bname">{{ c.name }}</span>{% if c.tagline %}<small>{{ c.tagline }}</small>{% endif %}
+{% else %}<span class="bname">{{ PLATFORM_NAME }}</span>{% endif %}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Receivable{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Accounts receivable</h1><p>Money clients still owe the shop.</p></div></div>
+{% include 'accounts/_tabs.html' %}
+<div class="tiles mb"><div class="tile due"><div class="k">Total receivable</div><div class="v">{{ total_due|money }}</div><div class="s">{{ rows|length }} client{{ rows|length|pluralize }} owe money</div></div></div>
+<div class="card flush"><div class="card-head"><h2>By client</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Client</th><th class="r">Bills open</th><th class="r">Billed</th><th class="r">Paid</th><th class="r">Due</th><th class="r">Oldest bill</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><a href="{% url 'client_detail' r.client.pk %}">{{ r.client.name }}</a></td><td class="r">{{ r.invoices }}</td>
+      <td class="r">{{ r.billed|money }}</td><td class="r">{{ r.paid|money }}</td><td class="r neg">{{ r.due|money }}</td>
+      <td class="r muted">{{ r.days }} day{{ r.days|pluralize }}</td>
+      <td class="right"><a class="btn sm" href="{% url 'client_receive' r.client.pk %}">Receive payment</a></td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">Nobody owes anything right now.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="card flush mt"><div class="card-head"><h2>Unpaid bills</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Bill</th><th>Client</th><th>Date</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Due</th><th class="r">Age</th></tr></thead>
+  <tbody>{% for u in unpaid %}
+    <tr><td><a href="{% url 'invoice_detail' u.inv.pk %}">{{ u.inv.number }}</a></td><td>{{ u.inv.client.name }}</td><td>{{ u.inv.date|date:"d M Y" }}</td>
+      <td class="r">{{ u.inv.total|money }}</td><td class="r">{{ u.inv.paid|money }}</td><td class="r neg">{{ u.inv.due|money }}</td><td class="r muted">{{ u.days }}d</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">All bills are fully paid.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

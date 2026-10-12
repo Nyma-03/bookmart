@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}{{ ITEMS }} & stock{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ ITEMS }} &amp; stock</h1><p>Set the quantity and prices here. Selling a {{ item }} lowers its stock by itself.</p></div>
+  <a class="btn" href="{% url 'add_book' %}">Add a {{ item }}</a></div>
+<div class="tiles mb">
+  <div class="tile"><div class="k">{{ ITEMS }} in stock</div><div class="v">{{ total_qty|num }}</div><div class="s">{{ books|length }} title{{ books|length|pluralize }}</div></div>
+  {% if can_see_cost %}<div class="tile"><div class="k">Total stock value</div><div class="v">{{ total_value|money }}</div><div class="s">quantity x cost price</div></div>{% endif %}
+</div>
+<form class="filters" method="get">
+  <div style="min-width:240px"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Name"></div>
+  <div class="checkrow" style="padding-bottom:.5rem"><input type="checkbox" id="low" name="low" value="1" {% if low %}checked{% endif %}><label for="low">Only running low</label></div>
+  <button class="btn ghost" type="submit">Filter</button>
+</form>
+<form method="post" action="{% url 'stock_bulk_save' %}">{% csrf_token %}
+<div class="card flush"><div class="tablewrap"><table class="lines">
+  <thead><tr><th>{{ ITEM }}</th><th>{{ DETAIL }}</th><th class="r">Quantity</th>{% if can_see_cost %}<th class="r">Cost price</th>{% endif %}<th class="r">Selling price</th>{% if can_see_cost %}<th class="r">Stock value</th>{% endif %}<th></th></tr></thead>
+  <tbody>{% for b in books %}
+    <tr><td><b>{{ b.title }}</b>{% if not b.is_active %} <span class="badge muted">hidden from billing</span>{% endif %}</td><td style="font-weight:400">{{ b.author|default:"-" }}</td>
+      <td style="width:130px"><input type="number" min="0" step="1" name="stock_{{ b.pk }}" value="{{ b.stock }}" aria-label="Quantity of {{ b.title }}">{% if b.is_low %}<span class="badge bad">low</span>{% endif %}</td>
+      {% if can_see_cost %}<td style="width:140px"><input type="number" min="0" step="0.01" name="cost_{{ b.pk }}" value="{{ b.cost_price }}" aria-label="Cost price of {{ b.title }}"></td>{% endif %}
+      <td style="width:140px"><input type="number" min="0" step="0.01" name="sell_{{ b.pk }}" value="{{ b.sell_price }}" aria-label="Selling price of {{ b.title }}"></td>
+      {% if can_see_cost %}<td class="r" style="font-weight:400">{{ b.stock_value|money }}</td>{% endif %}
+      <td class="right"><a class="btn ghost sm" href="{% url 'edit_book' b.pk %}">More</a></td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No {{ items }} found. <a href="{% url 'add_book' %}">Add your first {{ item }}</a>.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if books %}<div class="slip-actions"><span class="muted grow">Change any number, then save. Stock value updates after saving.</span><button class="btn" type="submit">Save all changes</button></div>{% endif %}
+</div></form>
+{% endblock %}

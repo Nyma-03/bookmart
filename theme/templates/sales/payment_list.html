@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Payments received{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Payments received</h1><p>Every receipt given to a client.</p></div></div>
+{% include 'partials/period_filter.html' %}
+<form class="filters" method="get"><input type="hidden" name="period" value="{{ period.preset }}">{% if period.preset == 'custom' %}<input type="hidden" name="from" value="{{ period.start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ period.end|date:'Y-m-d' }}">{% endif %}
+  <div><label for="client">Client</label><select name="client" id="client"><option value="">All clients</option>{% for c in clients %}<option value="{{ c.pk }}" {% if cid == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <button class="btn ghost" type="submit">Filter</button></form>
+<div class="tiles mb"><div class="tile"><div class="k">Received in this period</div><div class="v">{{ total|money }}</div></div></div>
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>Receipt</th><th>Date</th><th>Client</th><th>How</th><th class="r">Amount</th><th class="r">Due after</th></tr></thead>
+  <tbody>{% for p in payments %}<tr><td><a href="{% url 'payment_detail' p.pk %}"><b>{{ p.receipt_no }}</b></a></td><td>{{ p.date|date:"d M Y" }}</td><td>{{ p.client.name }}</td><td>{{ p.get_method_display }}</td>
+    <td class="r">{{ p.amount|money }}</td><td class="r">{{ p.balance_after|money }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="empty">No payments in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

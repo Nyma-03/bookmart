@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ title }}</h1></div>
+<div class="two" style="grid-template-columns:minmax(0,560px) 1fr;align-items:start">
+<form method="post" class="card">{% csrf_token %}
+  {% for field in form %}
+  {% if field.name == "is_active" %}<div class="field checkrow">{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+  {% else %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>{% endif %}
+  {% endfor %}
+  <button class="btn" type="submit">Save {{ item }}</button> <a class="btn ghost" href="{% url 'stock_list' %}">Cancel</a>
+</form>
+{% if movements %}<div class="card flush"><div class="card-head"><h2>Stock history</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>When</th><th>What</th><th class="r">Change</th><th class="r">Left</th></tr></thead>
+  <tbody>{% for m in movements %}<tr><td>{{ m.created_at|date:"d M, H:i" }}</td><td>{{ m.get_reason_display }}{% if m.reference %} <span class="muted">{{ m.reference }}</span>{% endif %}</td>
+    <td class="r {% if m.change > 0 %}pos{% else %}neg{% endif %}">{{ m.change|stringformat:"+d" }}</td><td class="r">{{ m.balance_after|num }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+</div>
+{% endblock %}

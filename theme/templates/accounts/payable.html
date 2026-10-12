@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}Payable{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Accounts payable</h1><p>Money the shop still owes suppliers.</p></div></div>
+{% include 'accounts/_tabs.html' %}
+<div class="tiles mb"><div class="tile due"><div class="k">Total payable</div><div class="v">{{ total_due|money }}</div><div class="s">{{ rows|length }} supplier{{ rows|length|pluralize }} to pay</div></div></div>
+<div class="card flush"><div class="card-head"><h2>By supplier</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Supplier</th><th class="r">Purchases open</th><th class="r">Purchased</th><th class="r">Paid</th><th class="r">Owed</th><th class="r">Oldest</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><a href="{% url 'supplier_detail' r.supplier.pk %}">{{ r.supplier.name }}</a></td><td class="r">{{ r.purchases }}</td>
+      <td class="r">{{ r.total|money }}</td><td class="r">{{ r.paid|money }}</td><td class="r neg">{{ r.due|money }}</td>
+      <td class="r muted">{{ r.days }} day{{ r.days|pluralize }}</td>
+      <td class="right"><a class="btn sm" href="{% url 'supplier_pay' r.supplier.pk %}">Make payment</a></td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">You don't owe any supplier right now.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="card flush mt"><div class="card-head"><h2>Unpaid purchases</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Purchase</th><th>Supplier</th><th>Date</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Owed</th><th class="r">Age</th></tr></thead>
+  <tbody>{% for u in unpaid %}
+    <tr><td><a href="{% url 'purchase_detail' u.p.pk %}">{{ u.p.number }}</a></td><td>{{ u.p.supplier.name }}</td><td>{{ u.p.date|date:"d M Y" }}</td>
+      <td class="r">{{ u.p.total|money }}</td><td class="r">{{ u.p.paid|money }}</td><td class="r neg">{{ u.p.due|money }}</td><td class="r muted">{{ u.days }}d</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">All purchases are fully paid.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

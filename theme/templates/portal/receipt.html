@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{{ payment.receipt_no }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ payment.receipt_no }}</h1></div><div class="row"><button class="btn ghost" onclick="window.print()">Print</button><a class="btn ghost" href="{% url 'portal_payments' %}">Back</a></div></div>
+{% include 'partials/receipt_document.html' %}
+{% endblock %}
