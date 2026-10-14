@@ -187,7 +187,7 @@ LOGOUT_REDIRECT_URL = "login"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Name of the product you sell to companies (shown on the login page and platform screens)
-PLATFORM_NAME = "BookMart"
+PLATFORM_NAME = os.environ.get("PLATFORM_NAME", "ShopLedger")
 
 # Uploaded company logos. In production serve MEDIA_ROOT with your web server or object storage.
 MEDIA_URL = "/media/"

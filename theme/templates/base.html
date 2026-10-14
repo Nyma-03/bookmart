@@ -54,7 +54,7 @@
     </nav>
     <div class="who">
       <div>{{ request.user.get_full_name|default:request.user.username }}<br><span class="muted" style="color:#79a29b">{% if is_platform %}Platform operator{% elif is_admin %}Owner{% elif is_employee %}Employee{% else %}Buyer{% endif %}{% if company and not is_buyer %} - {{ company.name }}{% endif %}</span></div>
-      <button type="button" id="installApp" class="btn sm hidden no-print" onclick="installApp()" style="margin:.5rem 0;text-decoration:none;color:#2a1d00">Install app on this device</button>
+      <button type="button" id="installApp" class="btn sm hidden no-print" onclick="installApp()" style="margin:.5rem 0">Install app on this device</button>
       <form method="post" action="{% url 'logout' %}" style="margin-top:.4rem">{% csrf_token %}
         <a href="{% url 'password_change' %}">Password</a>
         {% if request.user.is_superuser %}<a href="/django-admin/">Data admin</a>{% endif %}

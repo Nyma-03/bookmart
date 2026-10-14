@@ -49,6 +49,10 @@ h3 { font-size: .95rem; font-weight: 600; }
 .side .who { margin-top: auto; padding: .9rem .65rem 0; border-top: 1px solid var(--ink-2); font-size: .85rem; }
 .side .who a, .side .who button { color: #9fc4bd; background: none; border: 0; padding: 0; font: inherit; cursor: pointer;
                                   text-decoration: underline; margin-right: .6rem; }
+.side .who #installApp { display: inline-flex; background: var(--accent); color: #2a1d00; border: 1px solid var(--accent);
+                         padding: .3rem .7rem; border-radius: 8px; font-size: .85rem; font-weight: 600; text-decoration: none; margin-right: 0; }
+.side .who #installApp:hover { background: var(--accent-d); border-color: var(--accent-d); }
+.side .who #installApp.hidden { display: none; }
 .main { padding: 1.6rem 2rem 3rem; min-width: 0; max-width: 1280px; width: 100%; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
 .page-head p { margin: .25rem 0 0; color: var(--muted); }
