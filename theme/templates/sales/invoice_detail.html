@@ -1,13 +1,24 @@
 {% extends 'base.html' %}{% load money %}
 {% block title %}{{ invoice.number }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{{ invoice.number }}</h1><p>{{ invoice.client.name }} - {{ invoice.date|date:"d M Y" }}</p></div>
+<div class="page-head"><div><h1>{{ invoice.number }}{% if invoice.status == 'cancelled' %} <span class="stamp bad" style="font-size:.9rem;vertical-align:middle">DELETED</span>{% endif %}</h1><p>{{ invoice.client.name }} - {{ invoice.date|date:"d M Y" }}</p></div>
   <div class="row">
     {% if invoice.status == 'draft' %}<a class="btn ghost" href="{% url 'edit_invoice' invoice.pk %}">Edit draft</a>
       <form method="post" action="{% url 'delete_draft' invoice.pk %}" onsubmit="return confirm('Delete this draft?')">{% csrf_token %}<button class="btn danger">Delete draft</button></form>
-    {% else %}{% if invoice.due > 0 %}<a class="btn dark" href="{% url 'client_receive' invoice.client.pk %}?invoice={{ invoice.pk }}">Receive payment</a>{% endif %}
-      <button class="btn ghost" onclick="window.print()">Print bill</button>{% endif %}
+    {% elif invoice.status == 'confirmed' %}{% if invoice.due > 0 %}<a class="btn dark" href="{% url 'client_receive' invoice.client.pk %}?invoice={{ invoice.pk }}">Receive payment</a>{% endif %}
+      <a class="btn ghost" href="{% url 'edit_invoice' invoice.pk %}">Edit bill</a>
+      <button class="btn ghost" onclick="window.print()">Print bill</button>
+      <a class="btn ghost" href="{% url 'invoice_receipt' invoice.pk %}" target="_blank" rel="noopener">Print small receipt</a>
+      {% if is_owner %}<form method="post" action="{% url 'delete_invoice' invoice.pk %}" class="row" style="gap:.4rem" onsubmit="return confirm('Delete bill {{ invoice.number }}? The items go back to stock{% if invoice.paid > 0 %} and the {{ invoice.paid|money }} received is refunded{% endif %}. The bill stays in your records marked as deleted.')">{% csrf_token %}
+        {% if invoice.paid > 0 %}<select name="refund_method" aria-label="Refund by" style="width:auto">{% for k, v in methods %}<option value="{{ k }}">Refund by {{ v }}</option>{% endfor %}</select>{% endif %}
+        <button class="btn danger">Delete bill</button></form>{% endif %}
+    {% endif %}
     <a class="btn ghost" href="{% url 'sales_list' %}">All bills</a></div></div>
+{% if invoice.status == 'cancelled' %}
+<div class="card mb no-print"><h2>This bill was deleted</h2><p class="muted">The items went back to stock and any money received was refunded. The bill is kept only so numbering and history stay complete{% if invoice.edited_at %} - deleted by {{ invoice.edited_by.get_full_name|default:invoice.edited_by.username|default:"someone" }} on {{ invoice.edited_at|date:"d M Y, H:i" }}{% endif %}.</p></div>
+{% elif invoice.edited_at %}
+<p class="muted no-print" style="margin:-.4rem 0 .8rem">Edited by {{ invoice.edited_by.get_full_name|default:invoice.edited_by.username|default:"someone" }} on {{ invoice.edited_at|date:"d M Y, H:i" }}.</p>
+{% endif %}
 {% if invoice.status == 'draft' %}
 <div class="card mb no-print"><h2>This is a draft</h2><p class="muted">Stock and accounts are untouched until you confirm. Total: <b>{{ invoice.total|money }}</b></p>
   <form method="post" action="{% url 'confirm_draft' invoice.pk %}" class="row" style="align-items:flex-end">{% csrf_token %}
@@ -15,6 +26,39 @@
     <div><label for="method">Paid by</label><select id="method" name="method" style="width:9rem">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
     {% else %}<div class="muted">Cash sale: {{ invoice.total|money }} is received in full.</div><input type="hidden" name="paid" value="{{ invoice.total }}"><input type="hidden" name="method" value="cash">{% endif %}
     <button class="btn" type="submit">Confirm sale</button></form></div>
+{% endif %}
+{% if invoice.status == 'confirmed' and bill_message %}
+<div class="card mb no-print" id="sendCard"><h2>Send this bill to the customer</h2>
+  {% if wa_link or mail_link %}<p class="muted">For <b>{{ invoice.client.name }}</b>{% if wa_link %} - phone {{ invoice.client.phone }}{% endif %}{% if mail_link %} - email {{ invoice.client.email }}{% endif %}. The number and address are filled in for you. Check the message, change it if you like, then use a button below.</p>
+  {% else %}<p class="muted">{{ invoice.client.name }} has no usable phone number or email. <a href="{% url 'client_detail' invoice.client.pk %}">Add one on the client page</a> to send by WhatsApp, SMS or email, or copy the message below.</p>{% endif %}
+  <textarea id="billMsg" name="body" form="emailForm" rows="9" style="width:100%;font-family:inherit">{{ bill_message }}</textarea>
+  <div class="row" style="margin-top:.6rem">
+    {% if wa_link %}<a class="btn" id="waBtn" href="{{ wa_link }}" target="_blank" rel="noopener">Send on WhatsApp</a>{% endif %}
+    {% if email_enabled %}<form id="emailForm" method="post" action="{% url 'invoice_email' invoice.pk %}" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Sending...'">{% csrf_token %}<button class="btn dark">Send email now</button></form>
+    {% elif mail_link %}<a class="btn dark" id="mailBtn" href="{{ mail_link }}" data-addr="{{ invoice.client.email }}" data-subject="{{ email_subject|urlencode:'' }}">Send by email</a>{% endif %}
+    {% if sms_link %}<a class="btn ghost" id="smsBtn" href="{{ sms_link }}">Send as SMS</a>{% endif %}
+    <button type="button" class="btn ghost" id="copyBtn">Copy message</button></div>
+  {% if wa_link %}<p class="muted" style="margin-top:.5rem;font-size:.85rem">WhatsApp opens with the number and message ready, then press Send there. {% if email_enabled %}The email goes out straight from here.{% endif %}</p>{% endif %}</div>
+<script>
+(function () {
+  var box = document.getElementById('billMsg'); if (!box) return;
+  var wa = document.getElementById('waBtn'), sms = document.getElementById('smsBtn'), mail = document.getElementById('mailBtn');
+  function sync() {
+    var t = encodeURIComponent(box.value);
+    if (wa) wa.href = wa.href.split('?')[0] + '?text=' + t;
+    if (sms) sms.href = sms.href.split('?')[0] + '?body=' + t;
+    if (mail) mail.href = 'mailto:' + mail.dataset.addr + '?subject=' + mail.dataset.subject +
+                          '&body=' + encodeURIComponent(box.value.replace(/\n/g, '\r\n'));
+  }
+  box.addEventListener('input', sync);
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var b = this;
+    function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy message'; }, 1500); }
+    if (navigator.clipboard) { navigator.clipboard.writeText(box.value).then(done); }
+    else { box.select(); document.execCommand('copy'); done(); }
+  });
+})();
+</script>
 {% endif %}
 {% include 'partials/invoice_document.html' %}
 {% endblock %}

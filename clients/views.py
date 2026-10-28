@@ -1,11 +1,15 @@
+import json
+import re
 import secrets
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import F, Q, Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from accounts.decorators import admin_only, staff_required
 from accounts.models import Profile
@@ -51,6 +55,35 @@ def client_add(request):
             return redirect(f"{nxt}{'&' if '?' in nxt else '?'}client={client.pk}")
         return redirect("client_detail", pk=client.pk)
     return render(request, "clients/client_form.html", {"form": form, "title": "Add a client"})
+
+
+def _phone_key(raw):
+    d = re.sub(r"\D", "", raw or "")
+    return "0" + d[3:] if d.startswith("880") else d
+
+
+@staff_required
+@require_POST
+def client_quick_add(request):
+    """Add a client from the bill screen without leaving it. Returns JSON."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        data = {}
+    form = ClientForm({k: str(data.get(k, "") or "").strip() for k in ("name", "phone", "email")})
+    if not form.is_valid():
+        first = next(iter(form.errors.values()))[0]
+        return JsonResponse({"ok": False, "error": first})
+    key = _phone_key(form.cleaned_data["phone"])
+    if key:
+        for c in Client.objects.filter(company=request.company).exclude(phone=""):
+            if _phone_key(c.phone) == key:
+                return JsonResponse({"ok": False, "error": f"This phone number already belongs to {c.name}.",
+                                     "existing": {"id": c.pk, "name": c.name, "phone": c.phone, "email": c.email}})
+    client = form.save(commit=False)
+    client.company = request.company
+    client.save()
+    return JsonResponse({"ok": True, "client": {"id": client.pk, "name": client.name, "phone": client.phone, "email": client.email}})
 
 
 @staff_required

@@ -6,8 +6,8 @@ from django.utils import timezone
 
 
 class Invoice(models.Model):
-    DRAFT, CONFIRMED = "draft", "confirmed"
-    STATUS = [(DRAFT, "Draft"), (CONFIRMED, "Confirmed")]
+    DRAFT, CONFIRMED, CANCELLED = "draft", "confirmed", "cancelled"
+    STATUS = [(DRAFT, "Draft"), (CONFIRMED, "Confirmed"), (CANCELLED, "Cancelled")]
     CASH, CREDIT = "cash", "credit"
     PAYMENT_TYPES = [(CASH, "Cash"), (CREDIT, "Credit")]
 
@@ -24,6 +24,8 @@ class Invoice(models.Model):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
+    edited_at = models.DateTimeField(null=True, blank=True)  # last edit or cancellation of a confirmed bill
+    edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         ordering = ["-date", "-id"]
@@ -49,6 +51,8 @@ class Invoice(models.Model):
     def payment_status(self):
         if self.status == self.DRAFT:
             return "Draft"
+        if self.status == self.CANCELLED:
+            return "Cancelled"
         if self.due <= 0:
             return "Paid"
         return "Partial" if self.paid > 0 else "Unpaid"

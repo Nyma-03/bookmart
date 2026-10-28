@@ -36,7 +36,7 @@ def num(value):
 @register.filter
 def status_class(status):
     return {"Paid": "ok", "Partial": "warn", "Unpaid": "bad", "Draft": "muted",
-            "Confirmed": "ok"}.get(str(status), "muted")
+            "Confirmed": "ok", "Cancelled": "bad"}.get(str(status), "muted")
 
 
 @register.filter

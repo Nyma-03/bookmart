@@ -188,6 +188,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Name of the product you sell to companies (shown on the login page and platform screens)
 PLATFORM_NAME = os.environ.get("PLATFORM_NAME", "ShopLedger")
+# Used to turn 01XXXXXXXXX into an international number for WhatsApp/SMS links.
+DEFAULT_COUNTRY_CODE = os.environ.get("DEFAULT_COUNTRY_CODE", "880")
 
 # Uploaded company logos. In production serve MEDIA_ROOT with your web server or object storage.
 MEDIA_URL = "/media/"
@@ -199,3 +201,14 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+
+# Outgoing email for "Send email now" on bills. Off until both variables are set.
+# Free PythonAnywhere accounts can reach Gmail's SMTP server only (use a Gmail App Password).
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 15
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_ENABLED = bool(EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or "webmaster@localhost"

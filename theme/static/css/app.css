@@ -252,3 +252,19 @@ button.tile[aria-pressed=true] { border-color: var(--ink); border-bottom: 3px so
 .doc-head .shop .logo { max-height: 54px; max-width: 180px; object-fit: contain; display: block; margin-bottom: .35rem; }
 .doc-head .shop b { font-size: 1.4rem; }
 @media (max-width: 980px) { .side .brand { flex-direction: row; align-items: center; } .brand .logo { max-height: 28px; } }
+
+/* ---- bill screen: client finder, quick add, small receipt button ---- */
+.clientpick { position: relative; }
+.clientpick .chosen { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .35rem 0; }
+ul.results { list-style: none; margin: .3rem 0 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; max-height: 260px; overflow-y: auto; }
+ul.results li button { width: 100%; text-align: left; font: inherit; background: none; border: 0; border-bottom: 1px solid var(--line);
+  padding: .5rem .7rem; cursor: pointer; display: flex; justify-content: space-between; gap: .8rem; }
+ul.results li:last-child button { border-bottom: 0; }
+ul.results li button:hover, ul.results li button:focus-visible { background: #fff6dd; outline: none; }
+ul.results li button .t { font-weight: 600; } ul.results li button .a { color: var(--muted); font-size: .85rem; }
+.add { color: var(--ink-2); font-weight: 600; }
+.picker li button.add { display: block; font-weight: 600; color: var(--ink-2); background: #fffaf0; }
+.quick { border: 1px solid #e8c56a; background: #fffaf0; border-radius: var(--radius); padding: .8rem; margin-top: .6rem; }
+.quick .field { margin-bottom: .55rem; } .quick .row { margin-top: .5rem; }
+.quick-err { color: var(--bad); font-size: .88rem; margin: .3rem 0 0; }
+.picker .quick { overflow-y: auto; }

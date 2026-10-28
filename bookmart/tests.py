@@ -477,3 +477,369 @@ class LoginAsAndPwa(Base):
         r = self.client.post(reverse("login"), {"username": "a_emp", "password": "pw12345678"})
         self.assertEqual(r.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+
+class BillMessages(Base):
+    def test_phone_normalising(self):
+        from sales.messaging import normalize_phone
+        for raw, want in [("01712345678", "8801712345678"), ("+880 1712-345678", "8801712345678"),
+                          ("8801712345678", "8801712345678"), ("1712345678", "8801712345678"),
+                          ("0044 7700 900123", "447700900123"), ("", ""), ("abc", ""), ("12", "")]:
+            self.assertEqual(normalize_phone(raw), want, raw)
+
+    def test_partly_paid_message(self):
+        from sales.messaging import build_bill_message
+        self.rahim.phone = "01712345678"
+        self.rahim.save()
+        inv = self.bill(self.rahim, [(self.book, 20, D("100")), (self.book2, 10, D("150"))], paid=2000)
+        text = build_bill_message(inv)
+        for want in ("Dear Alpha Rahim,", "Thank you for shopping at Alpha.", inv.number,
+                     "Total: Tk 3,500", "Paid: Tk 2,000", "Due: Tk 1,500", "Status: Partly paid"):
+            self.assertIn(want, text)
+        self.assertNotIn("Paid in full", text)
+
+    def test_paid_in_full_and_unpaid(self):
+        from sales.messaging import build_bill_message
+        full = self.bill(self.karim, [(self.book, 1, D("130"))], ptype="cash", paid=130)
+        t = build_bill_message(full)
+        self.assertIn("Status: Paid in full", t)
+        self.assertNotIn("Due:", t)
+        unpaid = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        self.assertIn("Status: Unpaid", build_bill_message(unpaid))
+
+    def test_card_has_links_for_confirmed_bill_with_phone(self):
+        self.rahim.phone = "01712345678"
+        self.rahim.save()
+        inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        self.client.force_login(self.emp)
+        html = self.client.get(reverse("invoice_detail", args=[inv.pk])).content.decode()
+        self.assertIn("https://wa.me/8801712345678?text=", html)
+        self.assertIn("sms:+8801712345678?body=", html)
+        self.assertIn("Send this bill to the customer", html)
+
+    def test_card_without_phone_offers_copy_only(self):
+        inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("invoice_detail", args=[inv.pk])).content.decode()
+        self.assertNotIn("wa.me", html)
+        self.assertIn("no usable phone number or email", html)
+        self.assertNotIn('href="mailto:', html)
+        self.assertIn("Copy message", html)
+
+    def test_draft_has_no_send_card(self):
+        draft = Invoice.objects.create(company=self.co, client=self.rahim)
+        replace_items(draft, [(self.book, 1, D("130"))], D("0"))
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("invoice_detail", args=[draft.pk])).content.decode()
+        self.assertNotIn("Send this bill", html)
+
+    def test_email_button_for_client_with_email_only(self):
+        self.rahim.email = "rahim@example.com"
+        self.rahim.save()
+        inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("invoice_detail", args=[inv.pk])).content.decode()
+        self.assertIn("mailto:rahim@example.com?subject=Your%20bill%20" + inv.number, html)
+        self.assertIn("Send by email", html)
+        self.assertNotIn("wa.me", html)
+
+    def test_email_link_helper(self):
+        from sales.messaging import email_link
+        link = email_link("a@b.com", "Hi there", "Line one\nLine two")
+        self.assertEqual(link, "mailto:a@b.com?subject=Hi%20there&body=Line%20one%0D%0ALine%20two")
+        self.assertEqual(email_link("", "s", "t"), "")
+        self.assertEqual(email_link("not-an-email", "s", "t"), "")
+
+
+@override_settings(EMAIL_ENABLED=True, EMAIL_HOST_USER="bills@example.com", DEFAULT_FROM_EMAIL="bills@example.com")
+class BillEmailNow(Base):
+    def setUp(self):
+        super().setUp()
+        self.rahim.email = "rahim@example.com"
+        self.rahim.save()
+        self.inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=50)
+
+    def post(self, user=None, pk=None, **data):
+        self.client.force_login(user or self.emp)
+        return self.client.post(reverse("invoice_email", args=[pk or self.inv.pk]), data, follow=True)
+
+    def test_button_shown_and_email_sent(self):
+        from django.core import mail
+        self.client.force_login(self.emp)
+        html = self.client.get(reverse("invoice_detail", args=[self.inv.pk])).content.decode()
+        self.assertIn("Send email now", html)
+        r = self.post(body="Edited text for you")
+        self.assertContains(r, "emailed to rahim@example.com")
+        self.assertEqual(len(mail.outbox), 1)
+        m = mail.outbox[0]
+        self.assertEqual(m.to, ["rahim@example.com"])
+        self.assertEqual(m.subject, f"Your bill {self.inv.number} from Alpha")
+        self.assertEqual(m.body, "Edited text for you")
+        self.assertIn("Alpha", m.from_email)
+
+    def test_default_text_used_when_body_blank(self):
+        from django.core import mail
+        self.post(body="")
+        self.assertIn("Status: Partly paid", mail.outbox[0].body)
+
+    def test_no_email_address(self):
+        from django.core import mail
+        inv = self.bill(self.karim, [(self.book, 1, D("130"))], paid=0)
+        r = self.post(pk=inv.pk)
+        self.assertContains(r, "has no email address")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_draft_cannot_be_emailed(self):
+        from django.core import mail
+        draft = Invoice.objects.create(company=self.co, client=self.rahim)
+        replace_items(draft, [(self.book, 1, D("130"))], D("0"))
+        r = self.post(pk=draft.pk)
+        self.assertContains(r, "Only a confirmed bill")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_other_company_gets_404(self):
+        from django.core import mail
+        _, _, other_emp, *_ = World().build("Beta", "b_")
+        self.client.force_login(other_emp)
+        r = self.client.post(reverse("invoice_email", args=[self.inv.pk]))
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_send_failure_is_handled(self):
+        from unittest import mock
+        with mock.patch("sales.views.send_bill_email", side_effect=OSError("network down")):
+            r = self.post()
+        self.assertContains(r, "could not be sent right now")
+
+    @override_settings(EMAIL_ENABLED=False)
+    def test_falls_back_to_email_app_link_when_not_configured(self):
+        from django.core import mail
+        self.client.force_login(self.emp)
+        html = self.client.get(reverse("invoice_detail", args=[self.inv.pk])).content.decode()
+        self.assertNotIn("Send email now", html)
+        self.assertIn('href="mailto:rahim@example.com', html)
+        r = self.post()
+        self.assertContains(r, "isn&#x27;t set up yet")
+        self.assertEqual(len(mail.outbox), 0)
+
+
+class EditAndDeleteConfirmedBill(Base):
+    def edit(self, inv, lines, discount=0, extra=0, user=None):
+        from sales.services import edit_confirmed_invoice
+        return edit_confirmed_invoice(inv, inv.date, lines, D(discount), "", user or self.emp, extra_paid=D(extra))
+
+    def stock(self, book):
+        book.refresh_from_db()
+        return book.stock
+
+    def test_buyer_takes_two_less_on_a_paid_cash_bill(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], ptype="cash", paid=1000)
+        self.assertEqual(self.stock(self.book), 1990)
+        inv = self.edit(inv, [(self.book, 8, D("100"))])
+        self.assertEqual(self.stock(self.book), 1992)                       # 2 back on the shelf
+        self.assertEqual((inv.total, inv.paid, inv.due), (D("800"), D("800"), D("0")))
+        refund = Payment.objects.get(client=self.rahim, amount__lt=0)
+        self.assertEqual(refund.amount, D("-200"))
+        self.assertEqual(client_balance(self.rahim), D("0"))
+        self.assertEqual(sum(a.amount for a in inv.allocations.all()), D("800"))   # allocations still add up
+        self.assertEqual(inv.edited_by, self.emp)
+        self.assertEqual(self.book.movements.first().change, 2)
+
+    def test_credit_bill_total_drops_but_still_above_paid(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=300)
+        inv = self.edit(inv, [(self.book, 7, D("100"))])
+        self.assertEqual((inv.total, inv.paid, inv.due), (D("700"), D("300"), D("400")))
+        self.assertFalse(Payment.objects.filter(amount__lt=0).exists())
+        self.assertEqual(client_balance(self.rahim), D("400"))
+
+    def test_buying_more_takes_more_stock_and_can_take_extra_payment(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], ptype="cash", paid=1000)
+        inv = self.edit(inv, [(self.book, 12, D("100"))], extra=200)
+        self.assertEqual(self.stock(self.book), 1988)
+        self.assertEqual((inv.total, inv.paid, inv.due), (D("1200"), D("1200"), D("0")))
+        inv2 = self.bill(self.karim, [(self.book, 1, D("100"))], paid=0)
+        inv2 = self.edit(inv2, [(self.book, 3, D("100"))])
+        self.assertEqual(inv2.due, D("300"))                                  # left as due
+
+    def test_not_enough_stock_changes_nothing(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=0)
+        with self.assertRaises(ValidationError):
+            self.edit(inv, [(self.book, 10, D("100")), (self.book2, 501, D("190"))])
+        inv.refresh_from_db()
+        self.assertEqual((inv.total, self.stock(self.book), self.stock(self.book2)), (D("1000"), 1990, 500))
+        self.assertEqual(inv.items.count(), 1)
+
+    def test_swap_items_and_discount(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=0)
+        inv = self.edit(inv, [(self.book2, 4, D("190"))], discount=60)
+        self.assertEqual((self.stock(self.book), self.stock(self.book2)), (2000, 496))
+        self.assertEqual(inv.total, D("700"))
+        self.assertEqual(inv.items.get().unit_cost, D("150"))                  # new item gets its own cost
+        with self.assertRaises(ValidationError):
+            self.edit(inv, [(self.book2, 1, D("190"))], discount=999)
+
+    def test_unit_cost_of_kept_items_is_not_rewritten(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=0)
+        Book.objects.filter(pk=self.book.pk).update(cost_price=D("120"))
+        inv = self.edit(inv, [(self.book, 9, D("100"))])
+        self.assertEqual(inv.items.get().unit_cost, D("100"))
+
+    def test_delete_bill_restores_stock_refunds_and_drops_out_of_totals(self):
+        from sales.services import cancel_invoice
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=400)
+        inv, refunded = cancel_invoice(inv, self.owner)
+        self.assertEqual((inv.status, refunded, inv.paid), ("cancelled", D("400"), D("0")))
+        self.assertEqual(self.stock(self.book), 2000)
+        self.assertEqual(client_balance(self.rahim), D("0"))
+        self.assertEqual(self.rahim.total_billed, D("0"))
+        self.assertEqual(sum(p.amount for p in Payment.objects.filter(client=self.rahim)), D("0"))
+        with self.assertRaises(ValidationError):
+            cancel_invoice(inv, self.owner)
+
+    def test_draft_cannot_use_live_edit_or_cancel(self):
+        from sales.services import cancel_invoice
+        draft = Invoice.objects.create(company=self.co, client=self.rahim)
+        replace_items(draft, [(self.book, 1, D("130"))], D("0"))
+        with self.assertRaises(ValidationError):
+            self.edit(draft, [(self.book, 2, D("130"))])
+        with self.assertRaises(ValidationError):
+            cancel_invoice(draft, self.owner)
+
+    def test_edit_page_and_post_through_the_view(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], ptype="cash", paid=1000)
+        self.client.force_login(self.emp)
+        url = reverse("edit_invoice", args=[inv.pk])
+        html = self.client.get(url).content.decode()
+        self.assertIn("Save changes", html)
+        self.assertIn('data-live="1"', html)
+        r = self.client.post(url, {"date": inv.date.isoformat(), "discount": "0", "note": "", "paid": "0",
+                                   "book": [str(self.book.pk)], "qty": ["8"], "price": ["100"],
+                                   "refund_method": "cash"}, follow=True)
+        self.assertContains(r, "updated")
+        inv.refresh_from_db()
+        self.assertEqual((inv.total, inv.paid), (D("800"), D("800")))
+        self.assertContains(r, "Edited by")
+
+    def test_view_shows_stock_error_and_keeps_bill(self):
+        inv = self.bill(self.rahim, [(self.book2, 10, D("190"))], paid=0)
+        self.client.force_login(self.emp)
+        r = self.client.post(reverse("edit_invoice", args=[inv.pk]), {
+            "date": inv.date.isoformat(), "discount": "0", "paid": "0",
+            "book": [str(self.book2.pk)], "qty": ["999"], "price": ["190"]})
+        self.assertContains(r, "Not enough stock")
+        inv.refresh_from_db()
+        self.assertEqual(inv.total, D("1900"))
+
+    def test_only_owner_can_delete(self):
+        inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        url = reverse("delete_invoice", args=[inv.pk])
+        self.client.force_login(self.emp)
+        self.client.post(url)
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, "confirmed")
+        self.client.force_login(self.owner)
+        r = self.client.post(url, follow=True)
+        self.assertContains(r, "deleted")
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, "cancelled")
+        self.assertEqual(self.client.get(reverse("edit_invoice", args=[inv.pk]), follow=True).status_code, 200)
+        self.assertContains(self.client.get(reverse("invoice_detail", args=[inv.pk])), "DELETED")
+
+    def test_other_company_cannot_touch_the_bill(self):
+        inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        _, b_owner, b_emp, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        for name in ("edit_invoice", "delete_invoice", "invoice_receipt"):
+            r = self.client.post(reverse(name, args=[inv.pk])) if name == "delete_invoice" else self.client.get(reverse(name, args=[inv.pk]))
+            self.assertEqual(r.status_code, 404, name)
+
+    def test_small_receipt(self):
+        inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=50)
+        self.client.force_login(self.emp)
+        html = self.client.get(reverse("invoice_receipt", args=[inv.pk])).content.decode()
+        self.assertIn("size: 80mm auto", html)
+        self.assertIn(inv.number, html)
+        self.assertIn("DUE", html)
+        self.assertIn("size: 58mm auto", self.client.get(reverse("invoice_receipt", args=[inv.pk]) + "?w=58").content.decode())
+        draft = Invoice.objects.create(company=self.co, client=self.rahim)
+        replace_items(draft, [(self.book, 1, D("130"))], D("0"))
+        self.assertEqual(self.client.get(reverse("invoice_receipt", args=[draft.pk])).status_code, 302)
+
+
+class QuickAddFromBill(Base):
+    def post(self, name, data, user=None):
+        import json
+        self.client.force_login(user or self.emp)
+        return self.client.post(reverse(name), json.dumps(data), content_type="application/json")
+
+    def test_new_client_created_for_this_company_only(self):
+        r = self.post("client_quick_add", {"name": "Nasir", "phone": "01711111111"})
+        j = r.json()
+        self.assertTrue(j["ok"])
+        c = Client.objects.get(pk=j["client"]["id"])
+        self.assertEqual((c.company, c.name, c.phone), (self.co, "Nasir", "01711111111"))
+
+    def test_same_name_different_phone_is_allowed_same_phone_is_caught(self):
+        self.post("client_quick_add", {"name": "Nasir", "phone": "01711111111"})
+        ok = self.post("client_quick_add", {"name": "Nasir", "phone": "01722222222"}).json()
+        self.assertTrue(ok["ok"])
+        dup = self.post("client_quick_add", {"name": "Someone else", "phone": "+880 1711-111111"}).json()
+        self.assertFalse(dup["ok"])
+        self.assertEqual(dup["existing"]["name"], "Nasir")
+        self.assertEqual(Client.objects.filter(company=self.co, name="Nasir").count(), 2)
+
+    def test_phone_can_repeat_in_another_company(self):
+        World().build("Beta", "b_")
+        beta_emp = User.objects.get(username="b_emp")
+        self.post("client_quick_add", {"name": "Nasir", "phone": "01711111111"})
+        self.assertTrue(self.post("client_quick_add", {"name": "Nasir", "phone": "01711111111"}, user=beta_emp).json()["ok"])
+
+    def test_client_needs_a_name(self):
+        self.assertFalse(self.post("client_quick_add", {"name": " ", "phone": "0171"}).json()["ok"])
+
+    def test_new_product_with_opening_stock(self):
+        j = self.post("book_quick_add", {"title": "Pen", "author": "Matador", "sell_price": "12", "stock": "30"}, user=self.owner).json()
+        self.assertTrue(j["ok"])
+        b = Book.objects.get(pk=j["book"]["id"])
+        self.assertEqual((b.company, b.stock, b.sell_price, b.is_active), (self.co, 30, D("12"), True))
+        self.assertEqual(b.movements.get().reason, StockMovement.OPENING)
+        self.assertEqual((j["book"]["price"], j["book"]["stock"]), ("12.00", 30))
+
+    def test_employee_cannot_set_cost_price(self):
+        j = self.post("book_quick_add", {"title": "Pen", "sell_price": "12", "cost_price": "9", "stock": "1"}).json()
+        self.assertEqual(Book.objects.get(pk=j["book"]["id"]).cost_price, D("0"))
+
+    def test_bad_product_data_is_refused(self):
+        self.assertFalse(self.post("book_quick_add", {"title": "", "sell_price": "5", "stock": "1"}).json()["ok"])
+        self.assertFalse(self.post("book_quick_add", {"title": "X", "sell_price": "-5", "stock": "1"}).json()["ok"])
+        self.assertFalse(self.post("book_quick_add", {"title": "X", "sell_price": "5", "stock": "1.5"}).json()["ok"])
+
+    def test_buyers_and_anonymous_cannot_use_them(self):
+        self.assertEqual(self.client.post(reverse("client_quick_add")).status_code, 302)
+        buyer = make_user("a_buyer", self.co, Profile.BUYER)
+        self.client.force_login(buyer)
+        self.assertEqual(self.client.post(reverse("book_quick_add")).status_code, 302)
+        self.assertEqual(Book.objects.filter(company=self.co).count(), 2)
+
+    def test_new_bill_page_has_the_finder_and_add_buttons(self):
+        self.client.force_login(self.emp)
+        html = self.client.get(reverse("create_sale")).content.decode()
+        for want in ("clientSearch", "Search by name or phone number", "client_quick_add" if False else "/clients/quick-add/",
+                     "bookNewOpen", "/inventory/quick-add/"):
+            self.assertIn(want, html)
+
+    def test_bill_can_be_made_for_a_client_created_on_the_spot(self):
+        c = self.post("client_quick_add", {"name": "Walk In", "phone": "01733333333"}).json()["client"]
+        r = self.client.post(reverse("create_sale"), {
+            "client": c["id"], "date": timezone.localdate().isoformat(), "payment_type": "cash", "discount": "0",
+            "paid": "0", "method": "cash", "action": "confirm",
+            "book": [str(self.book.pk)], "qty": ["1"], "price": ["130"]}, follow=True)
+        self.assertContains(r, "Sale confirmed")
+
+    def test_sales_search_finds_phone_numbers(self):
+        self.rahim.phone = "01712345678"
+        self.rahim.save()
+        inv = self.bill(self.rahim, [(self.book, 1, D("100"))], paid=0)
+        self.client.force_login(self.emp)
+        self.assertContains(self.client.get(reverse("sales_list") + "?q=0171234&period=all"), inv.number)
+        self.assertNotContains(self.client.get(reverse("sales_list") + "?q=0199999&period=all"), inv.number)

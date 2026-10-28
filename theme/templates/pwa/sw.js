@@ -1,4 +1,4 @@
-const VERSION = 'v1';
+const VERSION = 'v2';  // bump this whenever you want every device to drop its saved copies
 const CACHE = 'app-' + VERSION;
 const PRECACHE = ['/offline/', '{{ static_css }}', '{{ static_js }}'];
 
@@ -17,8 +17,16 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).catch(() => caches.match('/offline/')));
     return;
   }
-  // Public static files and icons: cache first.
-  if (url.pathname.startsWith('/static/') || url.pathname.startsWith('/pwa/icon/')) {
+  // CSS and JS: newest copy from the network first (so updates show up straight away); the saved copy is only a fallback when offline.
+  if (url.pathname.startsWith('/static/')) {
+    e.respondWith(fetch(req).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      return res;
+    }).catch(() => caches.match(req)));
+    return;
+  }
+  // Icons change rarely: saved copy first.
+  if (url.pathname.startsWith('/pwa/icon/')) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
       const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res;
     })));

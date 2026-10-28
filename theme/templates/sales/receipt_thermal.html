@@ -1,0 +1,72 @@
+{% load money %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt {{ invoice.number }}</title>
+<style>
+  /* Narrow receipt for thermal roll printers. Black on white only. */
+  @page { size: {{ width }}mm auto; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #e9efed; }
+  body { font-family: "Courier New", ui-monospace, "Noto Sans Bengali", monospace; color: #000; }
+  .bar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; justify-content: center; padding: .7rem; font-family: system-ui, sans-serif; }
+  .bar a, .bar button { font: inherit; font-size: .9rem; padding: .4rem .8rem; border: 1px solid #12302f; background: #fff; color: #12302f;
+                        border-radius: 6px; text-decoration: none; cursor: pointer; }
+  .bar .go { background: #12302f; color: #fff; }
+  .bar .on { background: #e8a50b; border-color: #e8a50b; }
+  .paper { width: {{ width }}mm; margin: 0 auto; background: #fff; padding: 3mm {% if width == 58 %}2mm{% else %}3mm{% endif %} 6mm;
+           font-size: {% if width == 58 %}11px{% else %}13px{% endif %}; line-height: 1.35; }
+  .c { text-align: center; } .r { text-align: right; } .b { font-weight: 700; }
+  .shop { font-size: {% if width == 58 %}15px{% else %}18px{% endif %}; font-weight: 700; margin-bottom: 1mm; }
+  .line { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
+  .row { display: flex; justify-content: space-between; gap: 2mm; }
+  .row > span:first-child { min-width: 0; }
+  .item { margin-bottom: 1.2mm; word-break: break-word; }
+  .item .calc { display: flex; justify-content: space-between; padding-left: 3mm; }
+  .total { font-size: {% if width == 58 %}14px{% else %}17px{% endif %}; font-weight: 700; }
+  .stamp { display: inline-block; border: 1.5px solid #000; padding: 0 2mm; font-weight: 700; letter-spacing: .04em; margin-top: 1mm; }
+  .small { font-size: {% if width == 58 %}10px{% else %}11px{% endif %}; }
+  @media print {
+    html, body { background: #fff; }
+    .bar { display: none !important; }
+    .paper { margin: 0; width: {{ width }}mm; }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="go" onclick="window.print()">Print receipt</button>
+  <a href="?w=80" class="{% if width == 80 %}on{% endif %}">80 mm paper</a>
+  <a href="?w=58" class="{% if width == 58 %}on{% endif %}">58 mm paper</a>
+  <a href="{% url 'invoice_detail' invoice.pk %}">Back to bill</a>
+</div>
+<div class="paper">
+  <div class="c">
+    <div class="shop">{{ invoice.company.name }}</div>
+    {% if invoice.company.address %}<div>{{ invoice.company.address }}</div>{% endif %}
+    {% if invoice.company.phone %}<div>Tel: {{ invoice.company.phone }}</div>{% endif %}
+  </div>
+  <hr class="line">
+  <div class="row"><span>Bill: <b>{{ invoice.number }}</b></span><span>{{ invoice.date|date:"d/m/Y" }}</span></div>
+  <div>Client: {{ invoice.client.name }}{% if invoice.client.phone %} ({{ invoice.client.phone }}){% endif %}</div>
+  <hr class="line">
+  {% for i in items %}
+  <div class="item">
+    <div>{{ i.book.title }}</div>
+    <div class="calc"><span>{{ i.quantity|num }} x {{ i.unit_price|money }}</span><span>{{ i.line_total|money }}</span></div>
+  </div>
+  {% endfor %}
+  <hr class="line">
+  <div class="row"><span>Subtotal</span><span>{{ invoice.subtotal|money }}</span></div>
+  {% if invoice.discount %}<div class="row"><span>Discount</span><span>- {{ invoice.discount|money }}</span></div>{% endif %}
+  <div class="row total"><span>TOTAL</span><span>{{ invoice.total|money }}</span></div>
+  <div class="row"><span>Paid</span><span>{{ invoice.paid|money }}</span></div>
+  {% if invoice.status == 'confirmed' and invoice.due > 0 %}<div class="row b"><span>DUE</span><span>{{ invoice.due|money }}</span></div>{% endif %}
+  <div class="c" style="margin-top:2mm"><span class="stamp">{{ invoice.payment_status|upper }}</span></div>
+  <hr class="line">
+  <div class="c small">{% if invoice.note %}{{ invoice.note }}<br>{% endif %}Thank you for shopping with us!</div>
+</div>
+{% if auto %}<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });</script>{% endif %}
+</body>
+</html>

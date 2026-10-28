@@ -1,7 +1,9 @@
+import json
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -45,6 +47,35 @@ def add_book(request):
         messages.success(request, f"'{book.title}' added with {qty} in stock.")
         return redirect("stock_list")
     return render(request, "inventory/book_form.html", {"form": form, "title": "Add new " + request.company.item_singular.lower()})
+
+
+@staff_required
+@require_POST
+def book_quick_add(request):
+    """Add a product from the bill screen without leaving it. Returns JSON."""
+    can_see_cost = get_role(request.user) == Profile.ADMIN
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        data = {}
+    data = {k: str(data.get(k, "") or "").strip() for k in ("title", "author", "sell_price", "cost_price", "stock")}
+    data["low_stock_level"], data["is_active"] = "10", "on"
+    for k in ("sell_price", "cost_price", "stock"):
+        data[k] = data[k] or "0"
+    form = BookForm(data, company=request.company, can_see_cost=can_see_cost)
+    if not form.is_valid():
+        field, errs = next(iter(form.errors.items()))
+        label = form.fields[field].label or field
+        return JsonResponse({"ok": False, "error": f"{label}: {errs[0]}"})
+    book = form.save(commit=False)
+    book.company = request.company
+    qty = book.stock
+    book.stock = 0
+    book.save()
+    if qty:
+        book = change_stock(book.pk, qty, StockMovement.OPENING, "Opening stock", request.user)
+    return JsonResponse({"ok": True, "book": {"id": book.pk, "title": book.title, "author": book.author,
+                                               "price": str(book.sell_price), "stock": book.stock}})
 
 
 @staff_required

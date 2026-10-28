@@ -70,6 +70,97 @@ def confirm_invoice(invoice, paid, method, user):
     return invoice
 
 
+def _refund(invoice, amount, method, user, note):
+    """Give money back on a bill: a negative payment + a negative allocation, so cash totals and the bill's
+    paid amount both stay true. Must be called inside a transaction."""
+    balance_before = client_balance(invoice.client)
+    pay = Payment.objects.create(company=invoice.company, client=invoice.client, amount=-amount,
+                                 date=timezone.localdate(), method=method, note=note, created_by=user,
+                                 balance_before=balance_before, balance_after=balance_before)
+    PaymentAllocation.objects.create(payment=pay, invoice=invoice, amount=-amount)
+    invoice.paid -= amount
+    invoice.save(update_fields=["paid"])
+    pay.balance_after = client_balance(invoice.client)
+    pay.save(update_fields=["balance_after"])
+    return pay
+
+
+@transaction.atomic
+def edit_confirmed_invoice(invoice, date, lines, discount, note, user, extra_paid=Decimal("0"),
+                           method="cash", refund_method="cash"):
+    """Change an already-confirmed bill. lines = [(book, qty, unit_price)].
+    Stock follows the quantity change, the total is recalculated, any money that was overpaid is
+    refunded and any extra money received now is recorded. Everything or nothing."""
+    invoice = Invoice.objects.select_for_update().select_related("client", "company").get(pk=invoice.pk)
+    if invoice.status != Invoice.CONFIRMED:
+        raise ValidationError("Only a confirmed bill can be edited here.")
+    if not lines:
+        raise ValidationError("A bill needs at least one item. To remove the whole bill, delete it instead.")
+    subtotal = sum((q * p for _, q, p in lines), Decimal("0"))
+    if discount < 0 or discount > subtotal:
+        raise ValidationError("Discount can't be negative or more than the bill.")
+    extra_paid = Decimal(extra_paid or 0)
+    if extra_paid < 0:
+        raise ValidationError("Payment can't be negative.")
+
+    old_items = list(invoice.items.select_related("book"))
+    old_qty, old_cost = {}, {}
+    for it in old_items:
+        old_qty[it.book_id] = old_qty.get(it.book_id, 0) + it.quantity
+        old_cost.setdefault(it.book_id, it.unit_cost)
+    new_qty = {}
+    for b, q, _ in lines:
+        new_qty[b.pk] = new_qty.get(b.pk, 0) + q
+
+    ref = f"{invoice.number} (edited)"
+    for book_id in sorted(set(old_qty) | set(new_qty)):
+        delta = old_qty.get(book_id, 0) - new_qty.get(book_id, 0)  # fewer sold -> stock goes back up
+        if delta:
+            change_stock(book_id, delta, StockMovement.SALE, ref, user)
+
+    invoice.items.all().delete()
+    InvoiceItem.objects.bulk_create([
+        InvoiceItem(invoice=invoice, book=b, quantity=q, unit_price=p,
+                    unit_cost=old_cost.get(b.pk, b.cost_price)) for b, q, p in lines])
+    invoice.date, invoice.note, invoice.discount = date, note, discount
+    invoice.total = subtotal - discount
+    invoice.edited_at, invoice.edited_by = timezone.now(), user
+    invoice.save()
+
+    if invoice.paid > invoice.total:
+        _refund(invoice, invoice.paid - invoice.total, refund_method, user, f"Refund after editing {invoice.number}")
+    if extra_paid > 0:
+        if extra_paid > invoice.total - invoice.paid:
+            raise ValidationError("That payment is more than what is still due on this bill.")
+        receive_payment(invoice.client, extra_paid, timezone.localdate(), method,
+                        f"Paid when editing {invoice.number}", user, invoice=invoice)
+    invoice.refresh_from_db()
+    return invoice
+
+
+@transaction.atomic
+def cancel_invoice(invoice, user, refund_method="cash"):
+    """'Delete' a confirmed bill: items go back to stock, money already received is refunded, and the
+    bill stays on record as Cancelled so numbering and history stay honest."""
+    invoice = Invoice.objects.select_for_update().select_related("client", "company").get(pk=invoice.pk)
+    if invoice.status != Invoice.CONFIRMED:
+        raise ValidationError("Only a confirmed bill can be deleted this way.")
+    ref = f"{invoice.number} (deleted)"
+    for it in invoice.items.select_related("book"):
+        change_stock(it.book_id, it.quantity, StockMovement.SALE, ref, user)
+    refunded = invoice.paid
+    if refunded > 0:
+        _refund(invoice, refunded, refund_method, user, f"Refund - {invoice.number} deleted")
+    invoice.status = Invoice.CANCELLED
+    invoice.edited_at, invoice.edited_by = timezone.now(), user
+    invoice.save()
+    pay = invoice.allocations.select_related("payment").order_by("-id").first()
+    if refunded > 0 and pay:  # the refund receipt should show the client's balance after the bill is gone
+        pay.payment.balance_after = client_balance(invoice.client)
+        pay.payment.save(update_fields=["balance_after"])
+    return invoice, refunded
+
+
 @transaction.atomic
 def receive_payment(client, amount, date, method, note, user, invoice=None):
     """Money coming in later. Goes to `invoice` if given, otherwise to the oldest dues first."""

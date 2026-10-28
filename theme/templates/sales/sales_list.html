@@ -5,11 +5,11 @@
 {% include 'partials/period_filter.html' %}
 <form class="filters" method="get">
   <input type="hidden" name="period" value="{{ period.preset }}">{% if period.preset == 'custom' %}<input type="hidden" name="from" value="{{ period.start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ period.end|date:'Y-m-d' }}">{% endif %}
-  <div><label for="q">Search</label><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="Bill no. or client"></div>
-  <div><label for="client">Client</label><select name="client" id="client"><option value="">All clients</option>{% for c in clients %}<option value="{{ c.pk }}" {% if f.client == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div><label for="q">Search</label><input type="search" name="q" id="q" value="{{ f.q }}" placeholder="Bill no., client or phone"></div>
+  <div><label for="client">Client</label><select name="client" id="client"><option value="">All clients</option>{% for c in clients %}<option value="{{ c.pk }}" {% if f.client == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}{% if c.phone %} - {{ c.phone }}{% endif %}</option>{% endfor %}</select></div>
   <div><label for="type">Sale type</label><select name="type" id="type"><option value="">Cash and credit</option><option value="cash" {% if f.type == 'cash' %}selected{% endif %}>Cash</option><option value="credit" {% if f.type == 'credit' %}selected{% endif %}>Credit</option></select></div>
   <div><label for="pay">Payment</label><select name="pay" id="pay"><option value="">Any</option><option value="paid" {% if f.pay == 'paid' %}selected{% endif %}>Fully paid</option><option value="partial" {% if f.pay == 'partial' %}selected{% endif %}>Part paid</option><option value="unpaid" {% if f.pay == 'unpaid' %}selected{% endif %}>Unpaid</option></select></div>
-  <div><label for="status">Stage</label><select name="status" id="status"><option value="">All</option><option value="confirmed" {% if f.status == 'confirmed' %}selected{% endif %}>Confirmed</option><option value="draft" {% if f.status == 'draft' %}selected{% endif %}>Draft</option></select></div>
+  <div><label for="status">Stage</label><select name="status" id="status"><option value="">All</option><option value="confirmed" {% if f.status == 'confirmed' %}selected{% endif %}>Confirmed</option><option value="draft" {% if f.status == 'draft' %}selected{% endif %}>Draft</option><option value="cancelled" {% if f.status == 'cancelled' %}selected{% endif %}>Deleted</option></select></div>
   <button class="btn ghost" type="submit">Filter</button>
 </form>
 <div class="tiles mb">
