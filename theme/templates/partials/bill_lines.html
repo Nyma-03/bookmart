@@ -3,16 +3,17 @@
 <section class="card picker no-print" aria-label="Pick items">
   <label for="bookSearch">Click a {{ item }} to add it</label>
   <input type="search" id="bookSearch" placeholder="Search by name" autocomplete="off">
-  {% if quick_add %}<button type="button" class="btn sm ghost" id="bookNewOpen" style="margin-top:.5rem;align-self:flex-start">+ Add new {{ item|lower }}</button>
+  {% if quick_add %}<button type="button" class="btn sm ghost" id="bookNewOpen" style="margin-top:.5rem;align-self:flex-start">+ Add new {{ item|lower }}{% if kind == 'purchase' %} to stock{% endif %}</button>
   <div id="bookNew" class="quick hidden" data-url="{% url 'book_quick_add' %}" data-cost="{% if can_see_cost %}1{% endif %}">
     <b>New {{ item|lower }}</b>
     <div class="field"><label for="bn-title">Name</label><input type="text" id="bn-title" maxlength="200"></div>
     <div class="field"><label for="bn-detail">{{ company.detail_label }} (optional)</label><input type="text" id="bn-detail" maxlength="200"></div>
     <div class="grid2">
       <div class="field"><label for="bn-sell">Selling price</label><input type="number" id="bn-sell" min="0" step="0.01" value="0"></div>
-      {% if can_see_cost %}<div class="field"><label for="bn-cost">Cost price</label><input type="number" id="bn-cost" min="0" step="0.01" value="0"></div>{% endif %}
+      {% if can_see_cost %}<div class="field"><label for="bn-cost">{% if kind == 'purchase' %}Cost price (you pay){% else %}Cost price{% endif %}</label><input type="number" id="bn-cost" min="0" step="0.01" value="0"></div>{% endif %}
     </div>
-    <div class="field"><label for="bn-stock">Quantity you have</label><input type="number" id="bn-stock" min="0" step="1" value="1"><span class="help">It is added to stock as opening stock.</span></div>
+    {% if kind != 'purchase' %}<div class="field"><label for="bn-stock">Quantity you have</label><input type="number" id="bn-stock" min="0" step="1" value="1"><span class="help">It is added to stock as opening stock.</span></div>
+    {% else %}<p class="help" style="margin:.2rem 0 .5rem">It is added to stock when you confirm this purchase.</p>{% endif %}
     <p class="quick-err hidden" id="bn-err" role="alert"></p>
     <div class="row"><button type="button" class="btn sm" id="bn-save">Save and add to bill</button><button type="button" class="btn sm ghost" id="bn-cancel">Cancel</button></div>
   </div>{% endif %}

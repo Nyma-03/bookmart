@@ -138,11 +138,19 @@ class Access(Base):
 
     def test_employee_cannot_open_owner_pages(self):
         self.client.force_login(self.emp)
-        for name in ("supplier_list", "purchase_list", "payable", "reports", "team", "company_settings"):
+        for name in ("payable", "reports", "team", "company_settings"):
             self.assertRedirects(self.client.get(reverse(name)), reverse("dashboard"), fetch_redirect_response=False, msg_prefix=name)
-        for name in ("dashboard", "stock_list", "create_sale", "receivable", "client_list"):
+        for name in ("dashboard", "stock_list", "create_sale", "receivable", "client_list",
+                     "supplier_list", "purchase_list", "purchase_create"):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
         self.assertNotContains(self.client.get(reverse("stock_list")), "Cost price")
+
+    def test_employee_sees_purchases_and_suppliers_in_the_menu_but_not_payable(self):
+        self.client.force_login(self.emp)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn(reverse("purchase_list"), html)
+        self.assertIn(reverse("supplier_list"), html)
+        self.assertNotIn(reverse("payable"), html)
 
     def test_company_people_cannot_open_platform_pages(self):
         self.client.force_login(self.owner)
@@ -730,14 +738,14 @@ class EditAndDeleteConfirmedBill(Base):
         inv.refresh_from_db()
         self.assertEqual(inv.total, D("1900"))
 
-    def test_only_owner_can_delete(self):
+    def test_staff_can_delete_but_buyers_cannot(self):
         inv = self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
         url = reverse("delete_invoice", args=[inv.pk])
-        self.client.force_login(self.emp)
+        self.client.force_login(make_user("a_buyer", self.co, Profile.BUYER))
         self.client.post(url)
         inv.refresh_from_db()
         self.assertEqual(inv.status, "confirmed")
-        self.client.force_login(self.owner)
+        self.client.force_login(self.emp)
         r = self.client.post(url, follow=True)
         self.assertContains(r, "deleted")
         inv.refresh_from_db()
@@ -843,3 +851,208 @@ class QuickAddFromBill(Base):
         self.client.force_login(self.emp)
         self.assertContains(self.client.get(reverse("sales_list") + "?q=0171234&period=all"), inv.number)
         self.assertNotContains(self.client.get(reverse("sales_list") + "?q=0199999&period=all"), inv.number)
+
+
+class EditAndDeleteConfirmedPurchase(Base):
+    def purchase(self, qty=500, cost="112", paid=0, book=None):
+        p = Purchase.objects.create(company=self.co, supplier=self.sup)
+        replace_p(p, [(book or self.book, qty, D(cost))])
+        return confirm_purchase(p, D(paid), "cash", self.owner)
+
+    def edit(self, p, lines, extra=0):
+        from suppliers.services import edit_confirmed_purchase
+        return edit_confirmed_purchase(p, p.date, lines, "", self.owner, extra_paid=D(extra))
+
+    def fresh(self, book):
+        book.refresh_from_db()
+        return book
+
+    def test_receiving_fewer_lowers_stock_total_payable_and_corrects_cost(self):
+        p = self.purchase(500, "112", paid=6000)             # stock 2500, avg cost 102.40, owes 50000
+        p = self.edit(p, [(self.book, 400, D("112"))])
+        b = self.fresh(self.book)
+        self.assertEqual((b.stock, b.cost_price), (2400, D("102.00")))
+        self.assertEqual((p.total, p.paid), (D("44800"), D("6000")))
+        self.assertEqual(supplier_balance(self.sup), D("38800"))
+        self.assertEqual(p.edited_by, self.owner)
+        self.assertEqual(b.movements.first().change, -100)
+
+    def test_total_below_paid_is_refunded_by_the_supplier(self):
+        from suppliers.models import SupplierPayment
+        p = self.purchase(10, "100", paid=1000)
+        p = self.edit(p, [(self.book, 8, D("100"))])
+        self.assertEqual((p.total, p.paid), (D("800"), D("800")))
+        self.assertEqual(SupplierPayment.objects.get(amount__lt=0).amount, D("-200"))
+        self.assertEqual(supplier_balance(self.sup), D("0"))
+        self.assertEqual(sum(a.amount for a in p.allocations.all()), D("800"))
+
+    def test_receiving_more_and_paying_the_difference(self):
+        p = self.purchase(10, "100", paid=1000)
+        p = self.edit(p, [(self.book, 12, D("100"))], extra=200)
+        self.assertEqual((self.fresh(self.book).stock, p.total, p.paid), (2012, D("1200"), D("1200")))
+
+    def test_cannot_take_back_books_that_were_already_sold(self):
+        p = self.purchase(500, "112")                         # stock 2500
+        self.bill(self.rahim, [(self.book, 2400, D("130"))])  # stock 100
+        with self.assertRaises(ValidationError) as cm:
+            self.edit(p, [(self.book, 300, D("112"))])
+        self.assertIn("already been sold", str(cm.exception))
+        p.refresh_from_db()
+        self.assertEqual((p.total, self.fresh(self.book).stock, p.items.get().quantity), (D("56000"), 100, 500))
+
+    def test_delete_purchase_takes_stock_back_refunds_and_restores_cost(self):
+        from suppliers.services import cancel_purchase
+        p = self.purchase(500, "112", paid=6000)
+        p, refunded = cancel_purchase(p, self.owner)
+        b = self.fresh(self.book)
+        self.assertEqual((p.status, refunded, p.paid, b.stock, b.cost_price), ("cancelled", D("6000"), D("0"), 2000, D("100.00")))
+        self.assertEqual(supplier_balance(self.sup), D("0"))
+        self.assertEqual(self.sup.total_purchased, D("0"))
+        with self.assertRaises(ValidationError):
+            cancel_purchase(p, self.owner)
+
+    def test_cannot_delete_purchase_whose_books_were_sold(self):
+        from suppliers.services import cancel_purchase
+        p = self.purchase(500, "112")
+        self.bill(self.rahim, [(self.book, 2400, D("130"))])
+        with self.assertRaises(ValidationError):
+            cancel_purchase(p, self.owner)
+        p.refresh_from_db()
+        self.assertEqual(p.status, "confirmed")
+
+    def test_draft_cannot_be_live_edited_or_cancelled(self):
+        from suppliers.services import cancel_purchase
+        d = Purchase.objects.create(company=self.co, supplier=self.sup)
+        replace_p(d, [(self.book, 1, D("100"))])
+        with self.assertRaises(ValidationError):
+            self.edit(d, [(self.book, 2, D("100"))])
+        with self.assertRaises(ValidationError):
+            cancel_purchase(d, self.owner)
+
+    def test_pages_and_post(self):
+        p = self.purchase(10, "100", paid=1000)
+        self.client.force_login(self.owner)
+        url = reverse("purchase_edit", args=[p.pk])
+        html = self.client.get(url).content.decode()
+        self.assertIn("Save changes", html)
+        self.assertIn('data-live="1"', html)
+        r = self.client.post(url, {"date": p.date.isoformat(), "note": "", "paid": "0", "refund_method": "cash",
+                                   "book": [str(self.book.pk)], "qty": ["8"], "price": ["100"]}, follow=True)
+        self.assertContains(r, "updated")
+        p.refresh_from_db()
+        self.assertEqual((p.total, p.paid), (D("800"), D("800")))
+        self.assertContains(r, "Edited by")
+        r = self.client.post(reverse("purchase_cancel", args=[p.pk]), follow=True)
+        self.assertContains(r, "deleted")
+        self.assertContains(self.client.get(reverse("purchase_detail", args=[p.pk])), "DELETED")
+        self.assertEqual(self.client.get(url, follow=True).status_code, 200)   # redirected with a message, no crash
+
+    def test_stock_error_is_shown_and_nothing_changes(self):
+        p = self.purchase(500, "112")
+        self.bill(self.rahim, [(self.book, 2400, D("130"))])
+        self.client.force_login(self.owner)
+        r = self.client.post(reverse("purchase_edit", args=[p.pk]), {
+            "date": p.date.isoformat(), "paid": "0", "book": [str(self.book.pk)], "qty": ["300"], "price": ["112"]})
+        self.assertContains(r, "already been sold")
+        p.refresh_from_db()
+        self.assertEqual(p.total, D("56000"))
+
+    def test_employee_can_edit_print_and_delete_but_buyers_and_other_companies_cannot(self):
+        p = self.purchase(10, "100", paid=300)
+        buyer = make_user("a_buyer", self.co, Profile.BUYER)
+        self.client.force_login(buyer)
+        for name in ("purchase_edit", "purchase_receipt"):
+            self.assertEqual(self.client.get(reverse(name, args=[p.pk])).status_code, 302, name)
+        self.client.post(reverse("purchase_cancel", args=[p.pk]))
+        p.refresh_from_db()
+        self.assertEqual(p.status, "confirmed")
+        self.client.force_login(self.emp)
+        for name in ("purchase_edit", "purchase_receipt"):
+            self.assertEqual(self.client.get(reverse(name, args=[p.pk])).status_code, 200, name)
+        r = self.client.post(reverse("purchase_edit", args=[p.pk]), {
+            "date": p.date.isoformat(), "paid": "0", "refund_method": "cash",
+            "book": [str(self.book.pk)], "qty": ["8"], "price": ["100"]}, follow=True)
+        self.assertContains(r, "updated")
+        r = self.client.post(reverse("purchase_cancel", args=[p.pk]), follow=True)
+        self.assertContains(r, "deleted")
+        p.refresh_from_db()
+        self.assertEqual((p.status, p.edited_by), ("cancelled", self.emp))
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        for name in ("purchase_edit", "purchase_receipt"):
+            self.assertEqual(self.client.get(reverse(name, args=[p.pk])).status_code, 404, name)
+        self.assertEqual(self.client.post(reverse("purchase_cancel", args=[p.pk])).status_code, 404)
+
+    def test_small_voucher(self):
+        p = self.purchase(10, "100", paid=300)
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("purchase_receipt", args=[p.pk])).content.decode()
+        for want in ("size: 80mm auto", p.number, "PURCHASE VOUCHER", "STILL OWED", self.sup.name):
+            self.assertIn(want, html)
+        self.assertIn("size: 58mm auto", self.client.get(reverse("purchase_receipt", args=[p.pk]) + "?w=58").content.decode())
+        d = Purchase.objects.create(company=self.co, supplier=self.sup)
+        replace_p(d, [(self.book, 1, D("100"))])
+        self.assertEqual(self.client.get(reverse("purchase_receipt", args=[d.pk])).status_code, 302)
+
+
+class QuickAddFromPurchase(Base):
+    def post(self, name, data, user=None):
+        import json
+        self.client.force_login(user or self.owner)
+        return self.client.post(reverse(name), json.dumps(data), content_type="application/json")
+
+    def test_new_supplier(self):
+        j = self.post("supplier_quick_add", {"name": "Nur Traders", "phone": "01911111111"}).json()
+        self.assertTrue(j["ok"])
+        s = Supplier.objects.get(pk=j["supplier"]["id"])
+        self.assertEqual((s.company, s.name), (self.co, "Nur Traders"))
+
+    def test_supplier_phone_duplicate_and_same_name(self):
+        self.post("supplier_quick_add", {"name": "Nur", "phone": "01911111111"})
+        self.assertTrue(self.post("supplier_quick_add", {"name": "Nur", "phone": "01922222222"}).json()["ok"])
+        dup = self.post("supplier_quick_add", {"name": "Other", "phone": "+880 1911-111111"}).json()
+        self.assertFalse(dup["ok"])
+        self.assertEqual(dup["existing"]["name"], "Nur")
+        self.assertFalse(self.post("supplier_quick_add", {"name": " ", "phone": "0191"}).json()["ok"])
+
+    def test_employee_can_add_suppliers_and_products_on_a_purchase_but_buyers_cannot(self):
+        j = self.post("supplier_quick_add", {"name": "Emp Supplier", "phone": "01944444444"}, user=self.emp).json()
+        self.assertTrue(j["ok"])
+        pj = self.post("book_quick_add", {"title": "Eraser", "sell_price": "5", "cost_price": "3", "mode": "purchase"}, user=self.emp).json()
+        self.assertTrue(pj["ok"])
+        self.assertEqual(Book.objects.get(pk=pj["book"]["id"]).cost_price, D("3"))     # staff can set the cost here
+        r = self.client.post(reverse("purchase_create"), {
+            "supplier": j["supplier"]["id"], "date": timezone.localdate().isoformat(), "paid": "0", "method": "cash",
+            "action": "confirm", "book": [str(pj["book"]["id"])], "qty": ["40"], "price": ["3"]}, follow=True)
+        self.assertContains(r, "Purchase confirmed")
+        self.assertEqual(Book.objects.get(pk=pj["book"]["id"]).stock, 40)
+        self.client.force_login(make_user("a_buyer", self.co, Profile.BUYER))
+        self.assertEqual(self.client.post(reverse("supplier_quick_add")).status_code, 302)
+        self.assertEqual(Supplier.objects.filter(company=self.co).count(), 2)
+
+    def test_employee_cannot_set_cost_on_a_sales_bill_product(self):
+        j = self.post("book_quick_add", {"title": "Pen", "sell_price": "5", "cost_price": "3", "stock": "1"}, user=self.emp).json()
+        self.assertEqual(Book.objects.get(pk=j["book"]["id"]).cost_price, D("0"))
+
+    def test_new_product_from_a_purchase_has_no_stock_and_returns_cost_as_price(self):
+        j = self.post("book_quick_add", {"title": "Pen", "sell_price": "12", "cost_price": "9", "stock": "50", "mode": "purchase"}).json()
+        self.assertTrue(j["ok"])
+        b = Book.objects.get(pk=j["book"]["id"])
+        self.assertEqual((b.stock, b.cost_price, b.sell_price, j["book"]["price"]), (0, D("9"), D("12"), "9.00"))
+        self.assertFalse(b.movements.exists())
+
+    def test_purchase_page_has_finder_and_add_buttons(self):
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("purchase_create")).content.decode()
+        for want in ("clientSearch", 'name="supplier"', reverse("supplier_quick_add"), "bookNewOpen", "Cost price (you pay)"):
+            self.assertIn(want, html)
+        self.assertNotIn("bn-stock", html)
+
+    def test_full_purchase_with_supplier_and_product_added_on_the_spot(self):
+        s = self.post("supplier_quick_add", {"name": "New Supplier", "phone": "01933333333"}).json()["supplier"]
+        b = self.post("book_quick_add", {"title": "Ruler", "sell_price": "20", "cost_price": "12", "mode": "purchase"}).json()["book"]
+        r = self.client.post(reverse("purchase_create"), {
+            "supplier": s["id"], "date": timezone.localdate().isoformat(), "paid": "0", "method": "cash",
+            "action": "confirm", "book": [str(b["id"])], "qty": ["25"], "price": ["12"]}, follow=True)
+        self.assertContains(r, "Purchase confirmed")
+        self.assertEqual(Book.objects.get(pk=b["id"]).stock, 25)

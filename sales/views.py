@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from accounts.decorators import admin_only, staff_required
+from accounts.decorators import staff_required
 from bookmart.lines import dec, parse_lines, js
 from accounts.models import Profile, get_role
 from clients.models import Client
@@ -240,7 +240,7 @@ def payment_detail(request, pk):
     })
 
 
-@admin_only
+@staff_required
 @require_POST
 def delete_invoice(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk, company=request.company)

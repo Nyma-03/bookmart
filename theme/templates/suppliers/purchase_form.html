@@ -1,16 +1,26 @@
 {% extends 'base.html' %}{% load money %}
-{% block title %}{% if purchase %}Edit draft {{ purchase.number }}{% else %}New purchase{% endif %}{% endblock %}
+{% block title %}{% if live %}Edit purchase {{ purchase.number }}{% elif purchase %}Edit draft {{ purchase.number }}{% else %}New purchase{% endif %}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{% if purchase %}Edit draft {{ purchase.number }}{% else %}New purchase{% endif %}</h1>
-  <p>Click the {{ items }} you received and set what each cost. Stock goes up only when you confirm.</p></div></div>
-<form method="post" id="bill" data-kind="purchase" novalidate>{% csrf_token %}
+<div class="page-head"><div><h1>{% if live %}Edit purchase {{ purchase.number }}{% elif purchase %}Edit draft {{ purchase.number }}{% else %}New purchase{% endif %}</h1>
+  <p>{% if live %}Change quantities or what each cost. When you save, stock, cost prices and what you owe the supplier are all adjusted for you. If some of the {{ items }} were already sold, the quantity can't go below what is left.{% else %}Click the {{ items }} you received and set what each cost. Stock goes up only when you confirm.{% endif %}</p></div></div>
+<form method="post" id="bill" data-kind="purchase"{% if live %} data-live="1"{% endif %} novalidate>{% csrf_token %}
 <div class="bill-grid">
-  {% include 'partials/bill_lines.html' %}
+  {% include 'partials/bill_lines.html' with quick_add=True kind='purchase' %}
   <section class="card slip">
     <div class="slip-head">
-      <div class="field"><label for="supplier">Supplier</label>
-        <select name="supplier" id="supplier" required><option value="">Choose a supplier</option>{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select>
-        <span class="help"><a href="{% url 'supplier_add' %}?next={% url 'purchase_create' %}">Add a new supplier</a></span></div>
+      {% if live %}<div class="field"><label>Supplier</label><div style="padding:.45rem 0"><b>{{ purchase.supplier.name }}</b>{% if purchase.supplier.phone %}<br><span class="muted">{{ purchase.supplier.phone }}</span>{% endif %}</div></div>
+      {% else %}<div class="field clientpick"><label for="clientSearch">Supplier</label>
+        <input type="hidden" name="supplier" id="client">
+        <div id="clientChosen" class="chosen hidden"><span id="clientChosenText"></span> <button type="button" class="btn sm ghost" id="clientChange">Change</button></div>
+        <div id="clientFinder"><input type="search" id="clientSearch" placeholder="Search by name or phone number" autocomplete="off"><ul id="clientList" class="results hidden"></ul></div>
+        <div id="clientNew" class="quick hidden" data-url="{% url 'supplier_quick_add' %}">
+          <b>New supplier</b>
+          <div class="field"><label for="cn-name">Name</label><input type="text" id="cn-name" maxlength="120"></div>
+          <div class="field"><label for="cn-phone">Phone</label><input type="tel" id="cn-phone" maxlength="20"></div>
+          <div class="field"><label for="cn-email">Email (optional)</label><input type="email" id="cn-email" maxlength="254"></div>
+          <p class="quick-err hidden" id="cn-err" role="alert"></p>
+          <div class="row"><button type="button" class="btn sm" id="cn-save">Save and select</button><button type="button" class="btn sm ghost" id="cn-cancel">Cancel</button></div>
+        </div></div>{% endif %}
       <div class="field"><label for="date">Purchase date</label><input type="date" name="date" id="date"></div>
       <div class="field"><label for="note">Note (optional)</label><input type="text" name="note" id="note" maxlength="200"></div>
     </div>
@@ -18,18 +28,26 @@
       <tbody id="lines"></tbody></table>
       <p class="empty" id="noLines">No {{ items }} yet. Click a {{ item }} on the left to add it.</p></div>
     <div class="slip-foot">
-      <div class="grid2"><div class="field"><label for="paid">Paid to supplier now</label><input type="number" step="0.01" min="0" name="paid" id="paid" value="0"></div>
+      {% if live %}<div id="liveBox"><p style="margin:0 0 .4rem">Already paid to the supplier: <b id="alreadyPaid"></b></p>
+        <div id="extraBox" class="hidden"><div class="grid2"><div class="field"><label for="paid">Pay now (optional)</label><input type="number" step="0.01" min="0" name="paid" id="paid" value="0"></div>
+          <div class="field"><label for="method">Paid by</label><select name="method" id="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></div>
+          <span class="help">The purchase is now bigger than what was paid. Enter what you pay now, or leave 0 to keep it owed.</span></div>
+        <div id="refundBox" class="hidden"><div class="field"><label for="refund_method">The supplier returns <b id="refundAmt"></b> by</label><select name="refund_method" id="refund_method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+          <span class="help">The new total is less than what you paid, so the difference is recorded as a refund from the supplier when you save.</span></div></div>
+      {% else %}<div class="grid2"><div class="field"><label for="paid">Paid to supplier now</label><input type="number" step="0.01" min="0" name="paid" id="paid" value="0"></div>
         <div class="field"><label for="method">Paid by</label><select name="method" id="method">{% for k, v in methods %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-        <span class="help" style="grid-column:1/-1">Whatever is left becomes payable to this supplier. Each {{ item }}'s cost price is updated to the average of old and new cost.</span></div>
+        <span class="help" style="grid-column:1/-1">Whatever is left becomes payable to this supplier. Each {{ item }}'s cost price is updated to the average of old and new cost.</span></div>{% endif %}
       <dl class="kv totals"><dt>Subtotal</dt><dd id="subtotal">৳0.00</dd><div class="sep"></div><dt>Total</dt><dd class="grand" id="total">৳0.00</dd><dt>Left to pay</dt><dd id="due" class="neg">৳0.00</dd></dl>
     </div>
     <div class="slip-actions">
       {% if purchase %}<a class="btn ghost" href="{% url 'purchase_detail' purchase.pk %}">Cancel</a>{% endif %}
-      <button class="btn ghost" type="submit" name="action" value="draft">Save as draft</button>
-      <button class="btn" type="submit" name="action" value="confirm">Confirm purchase</button>
+      {% if live %}<button class="btn" type="submit" name="action" value="save_live">Save changes</button>
+      {% else %}<button class="btn ghost" type="submit" name="action" value="draft">Save as draft</button>
+      <button class="btn" type="submit" name="action" value="confirm">Confirm purchase</button>{% endif %}
     </div>
   </section>
 </div></form>
+<script type="application/json" id="clients-data">{{ suppliers_json|safe }}</script>
 <script type="application/json" id="books-data">{{ books_json|safe }}</script>
 <script type="application/json" id="state-data">{{ state_json|safe }}</script>
 {% endblock %}

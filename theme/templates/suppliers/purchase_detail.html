@@ -1,11 +1,22 @@
 {% extends 'base.html' %}{% load money %}
 {% block title %}{{ purchase.number }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{{ purchase.number }}</h1><p>{{ purchase.supplier.name }} - {{ purchase.date|date:"d M Y" }}</p></div>
+<div class="page-head"><div><h1>{{ purchase.number }}{% if purchase.status == 'cancelled' %} <span class="stamp bad" style="font-size:.9rem;vertical-align:middle">DELETED</span>{% endif %}</h1><p>{{ purchase.supplier.name }} - {{ purchase.date|date:"d M Y" }}</p></div>
   <div class="row">{% if purchase.status == 'draft' %}<a class="btn ghost" href="{% url 'purchase_edit' purchase.pk %}">Edit draft</a>
     <form method="post" action="{% url 'purchase_delete' purchase.pk %}" onsubmit="return confirm('Delete this draft?')">{% csrf_token %}<button class="btn danger">Delete draft</button></form>
-    {% elif purchase.due > 0 %}<a class="btn dark" href="{% url 'supplier_pay' purchase.supplier.pk %}?purchase={{ purchase.pk }}">Make payment</a>{% endif %}
+    {% elif purchase.status == 'confirmed' %}{% if purchase.due > 0 %}<a class="btn dark" href="{% url 'supplier_pay' purchase.supplier.pk %}?purchase={{ purchase.pk }}">Make payment</a>{% endif %}
+      <a class="btn ghost" href="{% url 'purchase_edit' purchase.pk %}">Edit purchase</a>
+      <a class="btn ghost" href="{% url 'purchase_receipt' purchase.pk %}" target="_blank" rel="noopener">Print small receipt</a>
+      <form method="post" action="{% url 'purchase_cancel' purchase.pk %}" class="row" style="gap:.4rem" onsubmit="return confirm('Delete purchase {{ purchase.number }}? The stock it added is taken back out{% if purchase.paid > 0 %} and the {{ purchase.paid|money }} you paid is recorded as refunded{% endif %}. It stays in your records marked as deleted.')">{% csrf_token %}
+        {% if purchase.paid > 0 %}<select name="refund_method" aria-label="Refund by" style="width:auto">{% for k, v in methods %}<option value="{{ k }}">Refund by {{ v }}</option>{% endfor %}</select>{% endif %}
+        <button class="btn danger">Delete purchase</button></form>
+    {% endif %}
     <a class="btn ghost" href="{% url 'purchase_list' %}">All purchases</a></div></div>
+{% if purchase.status == 'cancelled' %}
+<div class="card mb"><h2>This purchase was deleted</h2><p class="muted">The stock it added was taken back out and any money paid was recorded as refunded. It is kept only so numbering and history stay complete{% if purchase.edited_at %} - deleted by {{ purchase.edited_by.get_full_name|default:purchase.edited_by.username|default:"someone" }} on {{ purchase.edited_at|date:"d M Y, H:i" }}{% endif %}.</p></div>
+{% elif purchase.edited_at %}
+<p class="muted" style="margin:-.4rem 0 .8rem">Edited by {{ purchase.edited_by.get_full_name|default:purchase.edited_by.username|default:"someone" }} on {{ purchase.edited_at|date:"d M Y, H:i" }}.</p>
+{% endif %}
 {% if purchase.status == 'draft' %}
 <div class="card mb"><h2>This is a draft</h2><p class="muted">Stock is unchanged until you confirm. Total: <b>{{ purchase.total|money }}</b></p>
   <form method="post" action="{% url 'purchase_confirm' purchase.pk %}" class="row" style="align-items:flex-end">{% csrf_token %}

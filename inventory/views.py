@@ -53,12 +53,15 @@ def add_book(request):
 @require_POST
 def book_quick_add(request):
     """Add a product from the bill screen without leaving it. Returns JSON."""
-    can_see_cost = get_role(request.user) == Profile.ADMIN
     try:
         data = json.loads(request.body or b"{}")
     except ValueError:
         data = {}
+    purchase_mode = data.get("mode") == "purchase"   # on a purchase the stock arrives when the purchase is confirmed
+    can_see_cost = purchase_mode or get_role(request.user) == Profile.ADMIN   # whoever records a purchase enters its cost
     data = {k: str(data.get(k, "") or "").strip() for k in ("title", "author", "sell_price", "cost_price", "stock")}
+    if purchase_mode:
+        data["stock"] = "0"
     data["low_stock_level"], data["is_active"] = "10", "on"
     for k in ("sell_price", "cost_price", "stock"):
         data[k] = data[k] or "0"
@@ -74,8 +77,10 @@ def book_quick_add(request):
     book.save()
     if qty:
         book = change_stock(book.pk, qty, StockMovement.OPENING, "Opening stock", request.user)
+    book.refresh_from_db()  # prices exactly as stored, e.g. 9.00
     return JsonResponse({"ok": True, "book": {"id": book.pk, "title": book.title, "author": book.author,
-                                               "price": str(book.sell_price), "stock": book.stock}})
+                                               "price": str(book.cost_price if purchase_mode else book.sell_price),
+                                               "stock": book.stock}})
 
 
 @staff_required

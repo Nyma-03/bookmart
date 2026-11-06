@@ -32,10 +32,8 @@
       <a href="{% url 'client_list' %}" class="{% if u|slice:':7' == 'client_' %}on{% endif %}">Clients</a>
       <div class="group">Stock</div>
       <a href="{% url 'stock_list' %}" class="{% if u == 'stock_list' or u == 'add_book' or u == 'edit_book' %}on{% endif %}">{{ ITEMS }} &amp; stock</a>
-      {% if is_admin %}
       <a href="{% url 'purchase_list' %}" class="{% if u|slice:':9' == 'purchase_' %}on{% endif %}">Purchases</a>
       <a href="{% url 'supplier_list' %}" class="{% if u|slice:':9' == 'supplier_' %}on{% endif %}">Suppliers</a>
-      {% endif %}
       <div class="group">Money</div>
       <a href="{% url 'receivable' %}" class="{% if u == 'receivable' %}on{% endif %}">Receivable</a>
       {% if is_admin %}

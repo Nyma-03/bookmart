@@ -1,5 +1,5 @@
 /* Bill and purchase screens: click a book -> it lands on the bill, totals update live.
-   Sales bills also get a client finder (name or phone) and "add new" for clients and products.
+   Both get a finder for the client / supplier (name or phone) and "add new" for people and products.
    The server re-checks everything (stock, prices, totals) when the form is submitted. */
 (function () {
   var form = document.getElementById('bill');
@@ -43,10 +43,7 @@
   }
 
   /* ---- fill the header fields from the saved/posted state ---- */
-  if (!isSale) {
-    var partner = form.elements.supplier;
-    if (partner) partner.value = state.supplier || '';
-  }
+  var noun = isSale ? 'client' : 'supplier';
   if (form.elements.date) form.elements.date.value = state.date || '';
   if (form.elements.note) form.elements.note.value = state.note || '';
   if (form.elements.paid) form.elements.paid.value = state.paid || 0;
@@ -81,13 +78,13 @@
       ul.appendChild(li);
     });
     var li = document.createElement('li');
-    li.innerHTML = '<button type="button" class="add" data-add="1">+ Add &ldquo;' + esc(raw) + '&rdquo; as a new client</button>';
+    li.innerHTML = '<button type="button" class="add" data-add="1">+ Add &ldquo;' + esc(raw) + '&rdquo; as a new ' + noun + '</button>';
     ul.appendChild(li);
     show(ul, true);
   }
   function clientError(html) { var e = $('cn-err'); e.innerHTML = html; show(e, !!html); }
   if (clientInput) {
-    var first = clients.filter(function (c) { return String(c.id) === String(state.client); })[0];
+    var first = clients.filter(function (c) { return String(c.id) === String(state[noun]); })[0];
     selectClient(first || null);
     $('clientSearch').addEventListener('input', renderClients);
     $('clientSearch').addEventListener('keydown', function (e) {
@@ -114,7 +111,7 @@
       postJSON($('clientNew').dataset.url, { name: $('cn-name').value, phone: $('cn-phone').value, email: $('cn-email').value })
         .then(function (r) {
           btn.disabled = false;
-          if (r.ok) { clients.push(r.client); selectClient(r.client); return; }
+          if (r.ok) { var person = r.client || r.supplier; clients.push(person); selectClient(person); return; }
           var msg = esc(r.error || 'Please check the details.');
           if (r.existing) {
             clients.push(r.existing);
@@ -150,14 +147,15 @@
     });
     if (quick && raw) {
       var li2 = document.createElement('li');
-      li2.innerHTML = '<button type="button" class="add" data-add="1">+ Add &ldquo;' + esc(raw) + '&rdquo; as a new item</button>';
+      li2.innerHTML = '<button type="button" class="add" data-add="1">+ Add &ldquo;' + esc(raw) + '&rdquo; ' + (isSale ? 'as a new item' : 'to stock as a new item') + '</button>';
       list.appendChild(li2);
     }
   }
   function openQuick(name) {
     $('bn-title').value = name || ''; $('bn-detail').value = ''; $('bn-sell').value = '0';
     if ($('bn-cost')) $('bn-cost').value = '0';
-    $('bn-stock').value = '1'; show($('bn-err'), false); show(quick, true);
+    if ($('bn-stock')) $('bn-stock').value = '1';
+    show($('bn-err'), false); show(quick, true);
     $('bn-' + (name ? 'sell' : 'title')).focus();
   }
   list.addEventListener('click', function (e) {
@@ -179,7 +177,8 @@
       var btn = this, err = $('bn-err'); btn.disabled = true; show(err, false);
       postJSON(quick.dataset.url, {
         title: $('bn-title').value, author: $('bn-detail').value, sell_price: $('bn-sell').value,
-        cost_price: $('bn-cost') ? $('bn-cost').value : '0', stock: $('bn-stock').value
+        cost_price: $('bn-cost') ? $('bn-cost').value : '0', stock: $('bn-stock') ? $('bn-stock').value : '0',
+        mode: isSale ? 'sale' : 'purchase'
       }).then(function (r) {
         btn.disabled = false;
         if (!r.ok) { err.textContent = r.error || 'Please check the details.'; show(err, true); return; }
@@ -245,7 +244,7 @@
       show($('refundBox'), diff < -0.004);
       if (diff < -0.004) $('refundAmt').textContent = fmt(-diff);
       if (diff > 0.004) {
-        if (state.payment_type !== 'credit' && !paidTouched) form.elements.paid.value = diff.toFixed(2);
+        if (isSale && state.payment_type !== 'credit' && !paidTouched) form.elements.paid.value = diff.toFixed(2);
         extra = Math.min(num(form.elements.paid.value), diff);
       }
       $('due').textContent = fmt(Math.max(diff - extra, 0));

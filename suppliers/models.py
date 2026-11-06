@@ -38,8 +38,8 @@ class Supplier(models.Model):
 
 
 class Purchase(models.Model):
-    DRAFT, CONFIRMED = "draft", "confirmed"
-    STATUS = [(DRAFT, "Draft"), (CONFIRMED, "Confirmed")]
+    DRAFT, CONFIRMED, CANCELLED = "draft", "confirmed", "cancelled"
+    STATUS = [(DRAFT, "Draft"), (CONFIRMED, "Confirmed"), (CANCELLED, "Cancelled")]
 
     company = models.ForeignKey("accounts.Company", on_delete=models.PROTECT, related_name="+")
     number = models.CharField(max_length=20, blank=True, db_index=True)
@@ -51,6 +51,8 @@ class Purchase(models.Model):
     note = models.CharField(max_length=200, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    edited_at = models.DateTimeField(null=True, blank=True)  # last edit or cancellation of a confirmed purchase
+    edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         ordering = ["-date", "-id"]
@@ -71,6 +73,8 @@ class Purchase(models.Model):
     def payment_status(self):
         if self.status == self.DRAFT:
             return "Draft"
+        if self.status == self.CANCELLED:
+            return "Cancelled"
         if self.due <= 0:
             return "Paid"
         return "Partial" if self.paid > 0 else "Unpaid"

@@ -4,7 +4,7 @@
 <div class="page-head"><div><h1>Purchases</h1><p>{{ ITEMS }} bought from suppliers. Confirming a purchase adds the {{ items }} to stock.</p></div><a class="btn" href="{% url 'purchase_create' %}">New purchase</a></div>
 {% include 'partials/period_filter.html' %}
 <form class="filters" method="get"><input type="hidden" name="period" value="{{ period.preset }}">{% if period.preset == 'custom' %}<input type="hidden" name="from" value="{{ period.start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ period.end|date:'Y-m-d' }}">{% endif %}
-  <div><label for="supplier">Supplier</label><select name="supplier" id="supplier"><option value="">All suppliers</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if sid == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+  <div><label for="supplier">Supplier</label><select name="supplier" id="supplier"><option value="">All suppliers</option>{% for s in suppliers %}<option value="{{ s.pk }}" {% if sid == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}{% if s.phone %} - {{ s.phone }}{% endif %}</option>{% endfor %}</select></div>
   <button class="btn ghost" type="submit">Filter</button></form>
 <div class="tiles mb"><div class="tile"><div class="k">Purchased</div><div class="v">{{ total|money }}</div></div><div class="tile"><div class="k">Paid</div><div class="v">{{ paid|money }}</div></div><div class="tile due"><div class="k">Owed</div><div class="v">{{ due|money }}</div></div></div>
 <div class="card flush"><div class="tablewrap"><table>
