@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ title }}</h1></div>
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {% for field in form %}<div class="field"{% if field.name == 'is_active' %} style="display:flex;gap:.5rem;align-items:center"{% endif %}>{% if field.name == 'is_active' %}{{ field }}<label for="{{ field.id_for_label }}" style="margin:0">{{ field.label }} (shown when adding charges)</label>{% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}{{ field.errors }}</div>{% endfor %}
+  <button class="btn" type="submit">Save</button> <a class="btn ghost" href="{% url 'charge_type_list' %}">Cancel</a>
+</form>
+{% endblock %}

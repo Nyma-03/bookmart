@@ -1056,3 +1056,192 @@ class QuickAddFromPurchase(Base):
             "action": "confirm", "book": [str(b["id"])], "qty": ["25"], "price": ["12"]}, follow=True)
         self.assertContains(r, "Purchase confirmed")
         self.assertEqual(Book.objects.get(pk=b["id"]).stock, 25)
+
+
+class LetterOfCreditTests(Base):
+    def lc_data(self, **kw):
+        d = {"lc_type": "import", "lc_no": "LC-001", "lc_date": "2026-11-05", "bank_name": "Sonali Bank",
+             "importer_name": "Alpha", "pi_no": "PI-9", "pi_date": "", "beneficiary": "Acme Ltd", "beneficiary_bank": "",
+             "beneficiary_details": "", "mc_name": "", "mc_no": "", "mc_date": "", "lc_usd": "1000",
+             "exchange_rate": "120.5", "lc_bdt": "", "status": "active", "remarks": ""}
+        d.update(kw)
+        return d
+
+    def add(self, **kw):
+        self.client.force_login(self.owner)
+        return self.client.post(reverse("lc_add"), self.lc_data(**kw), follow=True)
+
+    def make(self, no="LC-001", **kw):
+        from lc.models import LetterOfCredit
+        self.add(lc_no=no, **kw)
+        return LetterOfCredit.objects.get(company=self.co, lc_no=no)
+
+    def test_new_lc_gets_an_id_and_bdt_is_worked_out(self):
+        r = self.add()
+        self.assertContains(r, "ID 00001")
+        lc = self.make("LC-002")
+        self.assertEqual((lc.number, lc.display_id, lc.lc_bdt), (2, "00002", D("120500.00")))
+
+    def test_typed_bdt_is_kept(self):
+        self.assertEqual(self.make(lc_bdt="99999").lc_bdt, D("99999.00"))
+
+    def test_lc_number_must_be_unique_per_company_only(self):
+        from lc.models import LetterOfCredit
+        self.make("LC-001")
+        r = self.add(lc_no="lc-001")
+        self.assertContains(r, "already have an L/C with this number")
+        self.assertEqual(LetterOfCredit.objects.filter(company=self.co).count(), 1)
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        r = self.client.post(reverse("lc_add"), self.lc_data(lc_no="LC-001"), follow=True)
+        self.assertContains(r, "ID 00001")                                       # Beta starts its own numbering
+
+    def test_bad_values_are_refused(self):
+        from lc.models import LetterOfCredit
+        for bad in ({"lc_no": " "}, {"lc_usd": "-5"}, {"exchange_rate": "-1"}, {"lc_date": "not a date"}):
+            self.add(**bad)
+        self.assertFalse(LetterOfCredit.objects.exists())
+
+    def test_edit_and_delete(self):
+        from lc.models import LCCharge, LetterOfCredit
+        lc = self.make()
+        r = self.client.post(reverse("lc_edit", args=[lc.pk]), self.lc_data(bank_name="Janata Bank", status="closed"), follow=True)
+        self.assertContains(r, "updated")
+        lc.refresh_from_db()
+        self.assertEqual((lc.bank_name, lc.status), ("Janata Bank", "closed"))
+        self.client.post(reverse("lc_charge_add", args=[lc.pk]), {"charge_type": self.client.get(reverse("charge_type_list")).context["types"][0].pk,
+                                                                   "amount": "100", "date": "2026-11-06"})
+        self.assertEqual(LCCharge.objects.count(), 1)
+        self.client.post(reverse("lc_delete", args=[lc.pk]))
+        self.assertEqual((LetterOfCredit.objects.count(), LCCharge.objects.count()), (0, 0))
+
+    def test_standard_charges_load_once_and_are_never_refilled(self):
+        from lc.models import ChargeType
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("charge_type_list")).content.decode()
+        for want in ("MARGIN ON L/C", "SWIFT CHARGE", "CUSTOM DUTY", "INSURANCE (Marine Insurance)"):
+            self.assertIn(want, html)
+        self.assertEqual(ChargeType.objects.filter(company=self.co, kind="bank").count(), 11)
+        self.assertEqual(ChargeType.objects.filter(company=self.co, kind="lc").count(), 9)
+        ChargeType.objects.filter(company=self.co).update(is_active=False)
+        self.client.get(reverse("charge_type_list"))
+        self.assertEqual(ChargeType.objects.filter(company=self.co).count(), 20)
+
+    def test_add_and_edit_a_charge_name(self):
+        from lc.models import ChargeType
+        self.client.force_login(self.owner)
+        self.client.get(reverse("charge_type_list"))
+        r = self.client.post(reverse("charge_type_add"), {"kind": "lc", "name": "Demurrage", "remarks": "port delays", "is_active": "on"}, follow=True)
+        self.assertContains(r, "Demurrage")
+        ct = ChargeType.objects.get(company=self.co, name="Demurrage")
+        self.client.post(reverse("charge_type_edit", args=[ct.pk]), {"kind": "lc", "name": "Demurrage fee", "remarks": ""})
+        ct.refresh_from_db()
+        self.assertEqual((ct.name, ct.is_active), ("Demurrage fee", False))
+        dup = self.client.post(reverse("charge_type_add"), {"kind": "bank", "name": "swift charge", "is_active": "on"})
+        self.assertContains(dup, "already have a charge with this name")
+
+    def test_charges_add_up_by_kind(self):
+        from lc.models import ChargeType
+        lc = self.make()
+        bank = ChargeType.objects.get(company=self.co, name="SWIFT CHARGE")
+        duty = ChargeType.objects.get(company=self.co, name="CUSTOM DUTY")
+        for ct, amt in ((bank, "1500"), (bank, "500.50"), (duty, "20000")):
+            r = self.client.post(reverse("lc_charge_add", args=[lc.pk]), {"charge_type": ct.pk, "amount": amt, "date": "2026-11-07", "note": "x"}, follow=True)
+            self.assertContains(r, "added")
+        self.assertEqual((lc.bank_charges, lc.lc_charges, lc.total_charges), (D("2000.50"), D("20000"), D("22000.50")))
+        self.assertEqual(lc.total_cost, D("120500") + D("22000.50"))
+        html = self.client.get(reverse("lc_detail", args=[lc.pk])).content.decode()
+        self.assertIn("2,000.50", html)
+        self.assertIn("1,42,500.50", html)                                      # 120,500 + 22,000.50 in lakh grouping
+
+    def test_charge_rules(self):
+        from lc.models import ChargeType, LCCharge
+        lc = self.make()
+        ct = ChargeType.objects.get(company=self.co, name="SWIFT CHARGE")
+        for amt in ("0", "-5", ""):
+            r = self.client.post(reverse("lc_charge_add", args=[lc.pk]), {"charge_type": ct.pk, "amount": amt, "date": "2026-11-07"})
+            self.assertEqual(r.status_code, 200)
+        ct.is_active = False
+        ct.save()
+        self.client.post(reverse("lc_charge_add", args=[lc.pk]), {"charge_type": ct.pk, "amount": "10", "date": "2026-11-07"})
+        _, b_owner, *_ = World().build("Beta", "b_")
+        other = ChargeType.objects.create(company=Company.objects.get(name="Beta"), kind="bank", name="Beta only")
+        self.client.post(reverse("lc_charge_add", args=[lc.pk]), {"charge_type": other.pk, "amount": "10", "date": "2026-11-07"})
+        self.assertEqual(LCCharge.objects.count(), 0)
+
+    def test_remove_a_charge(self):
+        from lc.models import ChargeType, LCCharge
+        lc = self.make()
+        ct = ChargeType.objects.get(company=self.co, name="SWIFT CHARGE")
+        c = LCCharge.objects.create(lc=lc, charge_type=ct, amount=D("100"))
+        self.client.post(reverse("lc_charge_delete", args=[lc.pk, c.pk]))
+        self.assertFalse(LCCharge.objects.exists())
+
+    def test_only_owners_can_use_lc_pages(self):
+        lc = self.make()
+        pages = [("lc_list", []), ("lc_add", []), ("lc_report", []), ("charge_type_list", []), ("charge_type_add", []),
+                 ("lc_detail", [lc.pk]), ("lc_edit", [lc.pk])]
+        for user in (self.emp, make_user("a_buyer", self.co, Profile.BUYER)):
+            self.client.force_login(user)
+            for name, args in pages:
+                self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 302, name)
+            self.client.post(reverse("lc_delete", args=[lc.pk]))
+        from lc.models import LetterOfCredit
+        self.assertEqual(LetterOfCredit.objects.count(), 1)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("lc_list")).status_code, 302)
+
+    def test_menu_shows_lc_to_owner_only(self):
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(reverse("dashboard")), reverse("lc_report"))
+        self.client.force_login(self.emp)
+        self.assertNotContains(self.client.get(reverse("dashboard")), reverse("lc_report"))
+
+    def test_another_company_cannot_see_or_change_this_lc(self):
+        from lc.models import ChargeType, LCCharge, LetterOfCredit
+        lc = self.make()
+        ct = ChargeType.objects.get(company=self.co, name="SWIFT CHARGE")
+        c = LCCharge.objects.create(lc=lc, charge_type=ct, amount=D("100"))
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        for name, args in (("lc_detail", [lc.pk]), ("lc_edit", [lc.pk])):
+            self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 404, name)
+        for name, args in (("lc_delete", [lc.pk]), ("lc_charge_add", [lc.pk]), ("lc_charge_delete", [lc.pk, c.pk])):
+            self.assertEqual(self.client.post(reverse(name, args=args)).status_code, 404, name)
+        self.assertEqual(self.client.get(reverse("charge_type_edit", args=[ct.pk])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse("lc_list")), "LC-001")
+        self.assertEqual((LetterOfCredit.objects.count(), LCCharge.objects.count()), (1, 1))
+
+    def test_list_filters_and_search(self):
+        self.make("LC-001", bank_name="Sonali Bank")
+        self.make("LC-002", bank_name="Janata Bank", lc_type="export", status="closed")
+        self.client.force_login(self.owner)
+        url = reverse("lc_list") + "?period=all"
+        self.assertContains(self.client.get(url + "&q=janata"), "LC-002")
+        self.assertNotContains(self.client.get(url + "&q=janata"), "LC-001")
+        self.assertNotContains(self.client.get(url + "&type=export"), "LC-001")
+        self.assertNotContains(self.client.get(url + "&status=active"), "LC-002")
+        self.assertNotContains(self.client.get(reverse("lc_list") + "?from=2030-01-01&to=2030-12-31"), "LC-001")
+
+    def test_report_totals_and_csv(self):
+        from lc.models import ChargeType, LCCharge
+        lc = self.make("LC-001")
+        LCCharge.objects.create(lc=lc, charge_type=ChargeType.objects.get(company=self.co, name="SWIFT CHARGE"), amount=D("1500"))
+        LCCharge.objects.create(lc=lc, charge_type=ChargeType.objects.get(company=self.co, name="CUSTOM DUTY"), amount=D("500"))
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("lc_report") + "?period=all").content.decode()
+        for want in ("SWIFT CHARGE", "CUSTOM DUTY", "1,22,500.00"):
+            self.assertIn(want, html)
+        r = self.client.get(reverse("lc_report") + "?period=all&format=csv")
+        self.assertEqual(r["Content-Type"], "text/csv; charset=utf-8")
+        text = r.content.decode("utf-8-sig")
+        self.assertIn("LC-001", text)
+        self.assertIn("TOTAL", text)
+        self.assertIn("122500.00", text)
+
+    def test_form_page_has_the_reference_fields(self):
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("lc_add")).content.decode()
+        for want in ("L/C type", "L/C ID", "00001", "L/C no", "Bank name", "Importer name", "PI no", "PI date", "Beneficiary bank",
+                     "Beneficiary details", "MC name", "MC no", "MC date", "L/C USD", "L/C exchange rate", "L/C BDT", "Status", "Remarks"):
+            self.assertIn(want, html)

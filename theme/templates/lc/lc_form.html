@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ title }}</h1><p>L/C basic information. Only the L/C number is required; add the rest when you have it.</p></div></div>
+<form method="post" class="card" id="lcForm" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="lcgrid">
+    <div class="field"><label for="{{ form.lc_type.id_for_label }}">L/C type</label>{{ form.lc_type }}{{ form.lc_type.errors }}</div>
+    <div class="field"><label>L/C ID</label><input type="text" value="{{ lc_id }}" readonly tabindex="-1" style="background:#eef1f0"></div>
+
+    <div class="field"><label for="{{ form.lc_no.id_for_label }}">L/C no</label>{{ form.lc_no }}{{ form.lc_no.errors }}</div>
+    <div class="field"><label for="{{ form.lc_date.id_for_label }}">L/C date</label>{{ form.lc_date }}{{ form.lc_date.errors }}</div>
+
+    <div class="field"><label for="{{ form.bank_name.id_for_label }}">Bank name</label>{{ form.bank_name }}{{ form.bank_name.errors }}</div>
+    <div class="field"><label for="{{ form.importer_name.id_for_label }}" id="importerLabel">Importer name</label>{{ form.importer_name }}{{ form.importer_name.errors }}</div>
+
+    <div class="field"><label for="{{ form.pi_no.id_for_label }}">PI no</label>{{ form.pi_no }}{{ form.pi_no.errors }}</div>
+    <div class="field"><label for="{{ form.pi_date.id_for_label }}">PI date</label>{{ form.pi_date }}{{ form.pi_date.errors }}</div>
+
+    <div class="field"><label for="{{ form.beneficiary.id_for_label }}">Beneficiary</label>{{ form.beneficiary }}{{ form.beneficiary.errors }}</div>
+    <div class="field"><label for="{{ form.beneficiary_bank.id_for_label }}">Beneficiary bank</label>{{ form.beneficiary_bank }}{{ form.beneficiary_bank.errors }}</div>
+
+    <div class="field"><label for="{{ form.beneficiary_details.id_for_label }}">Beneficiary details</label>{{ form.beneficiary_details }}{{ form.beneficiary_details.errors }}</div>
+    <div class="field"><label for="{{ form.mc_name.id_for_label }}">MC name</label>{{ form.mc_name }}{{ form.mc_name.errors }}</div>
+
+    <div class="field"><label for="{{ form.mc_no.id_for_label }}">MC no</label>{{ form.mc_no }}{{ form.mc_no.errors }}</div>
+    <div class="field"><label for="{{ form.mc_date.id_for_label }}">MC date</label>{{ form.mc_date }}{{ form.mc_date.errors }}</div>
+
+    <div class="field"><label for="{{ form.lc_usd.id_for_label }}">L/C USD</label>{{ form.lc_usd }}{{ form.lc_usd.errors }}</div>
+    <div class="field"><label for="{{ form.exchange_rate.id_for_label }}">L/C exchange rate</label>{{ form.exchange_rate }}{{ form.exchange_rate.errors }}</div>
+
+    <div class="field"><label for="{{ form.lc_bdt.id_for_label }}">L/C BDT</label>{{ form.lc_bdt }}{{ form.lc_bdt.errors }}<span class="help">Worked out from USD x rate; you can overwrite it.</span></div>
+    <div class="field"><label for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}{{ form.status.errors }}</div>
+
+    <div class="field" style="grid-column:1/-1"><label for="{{ form.remarks.id_for_label }}">Remarks</label>{{ form.remarks }}{{ form.remarks.errors }}</div>
+  </div>
+  <div class="row" style="margin-top:.4rem"><button class="btn" type="submit">Save</button>
+    <a class="btn ghost" href="{% if lc %}{% url 'lc_detail' lc.pk %}{% else %}{% url 'lc_list' %}{% endif %}">Cancel</a></div>
+</form>
+<script>
+(function () {
+  var usd = document.getElementById('{{ form.lc_usd.id_for_label }}'), rate = document.getElementById('{{ form.exchange_rate.id_for_label }}'),
+      bdt = document.getElementById('{{ form.lc_bdt.id_for_label }}'), type = document.getElementById('{{ form.lc_type.id_for_label }}'),
+      label = document.getElementById('importerLabel'), touched = !!(bdt.value && parseFloat(bdt.value) > 0);
+  function calc() {
+    if (touched) return;
+    var v = (parseFloat(usd.value) || 0) * (parseFloat(rate.value) || 0);
+    bdt.value = v ? v.toFixed(2) : '';
+  }
+  bdt.addEventListener('input', function () { touched = true; });
+  usd.addEventListener('input', calc); rate.addEventListener('input', calc);
+  function names() { label.textContent = type.value === 'export' ? 'Exporter name' : 'Importer name'; }
+  type.addEventListener('change', names); names();
+})();
+</script>
+{% endblock %}

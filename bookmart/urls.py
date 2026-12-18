@@ -27,6 +27,7 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("portal/", include("portal.urls")),
     path("chat/", include("chat.urls")),
+    path("lc/", include("lc.urls")),
 ]
 
 # Company logos (small files). Served by Django so no extra web-server setup is needed.

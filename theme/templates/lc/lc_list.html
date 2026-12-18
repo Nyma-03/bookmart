@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}L/C entries{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>L/C entries</h1><p>Letters of credit you have opened, with what each one cost in charges.</p></div>
+  <div class="row"><a class="btn" href="{% url 'lc_add' %}">New L/C</a><a class="btn ghost" href="{% url 'charge_type_list' %}">L/C charges</a><a class="btn ghost" href="{% url 'lc_report' %}">L/C report</a></div></div>
+{% include 'partials/period_filter.html' %}
+<form class="filters" method="get">
+  <input type="hidden" name="period" value="{{ period.preset }}">{% if period.preset == 'custom' %}<input type="hidden" name="from" value="{{ period.start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ period.end|date:'Y-m-d' }}">{% endif %}
+  <div style="min-width:240px"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ f.q }}" placeholder="L/C no, bank, importer, PI no, beneficiary"></div>
+  <div><label for="type">Type</label><select id="type" name="type"><option value="">All</option>{% for k, v in types %}<option value="{{ k }}" {% if f.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for k, v in statuses %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <button class="btn ghost" type="submit">Filter</button></form>
+<div class="card flush"><div class="tablewrap"><table>
+  <thead><tr><th>ID</th><th>Type</th><th>L/C no</th><th>Date</th><th>Bank</th><th class="r">USD</th><th class="r">L/C BDT</th><th class="r">Charges</th><th class="r">Total cost</th><th>Status</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td><a href="{% url 'lc_detail' r.lc.pk %}">{{ r.lc.display_id }}</a></td><td>{{ r.lc.get_lc_type_display }}</td>
+    <td><a href="{% url 'lc_detail' r.lc.pk %}"><b>{{ r.lc.lc_no }}</b></a></td><td class="nowrap">{{ r.lc.lc_date|date:"d M Y" }}</td><td>{{ r.lc.bank_name|default:"-" }}</td>
+    <td class="r">{{ r.lc.lc_usd|floatformat:2 }}</td><td class="r">{{ r.lc.lc_bdt|money }}</td><td class="r">{{ r.charges|money }}</td><td class="r"><b>{{ r.cost|money }}</b></td>
+    <td><span class="badge {% if r.lc.status == 'active' %}ok{% else %}muted{% endif %}">{{ r.lc.get_status_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">No L/Cs found. <a href="{% url 'lc_add' %}">Add one</a>.</td></tr>{% endfor %}</tbody>
+  {% if rows %}<tfoot><tr><th colspan="5">Total ({{ totals.count }})</th><th class="r">{{ totals.usd|floatformat:2 }}</th><th class="r">{{ totals.bdt|money }}</th><th class="r">{{ totals.charges|money }}</th><th class="r">{{ totals.cost|money }}</th><th></th></tr></tfoot>{% endif %}
+</table></div></div>
+{% endblock %}

@@ -34,6 +34,12 @@
       <a href="{% url 'stock_list' %}" class="{% if u == 'stock_list' or u == 'add_book' or u == 'edit_book' %}on{% endif %}">{{ ITEMS }} &amp; stock</a>
       <a href="{% url 'purchase_list' %}" class="{% if u|slice:':9' == 'purchase_' %}on{% endif %}">Purchases</a>
       <a href="{% url 'supplier_list' %}" class="{% if u|slice:':9' == 'supplier_' %}on{% endif %}">Suppliers</a>
+      {% if is_admin %}
+      <div class="group">L/C</div>
+      <a href="{% url 'lc_list' %}" class="{% if u == 'lc_list' or u == 'lc_add' or u == 'lc_edit' or u == 'lc_detail' %}on{% endif %}">L/C entries</a>
+      <a href="{% url 'charge_type_list' %}" class="{% if u|slice:':7' == 'charge_' %}on{% endif %}">L/C charges</a>
+      <a href="{% url 'lc_report' %}" class="{% if u == 'lc_report' %}on{% endif %}">L/C report</a>
+      {% endif %}
       <div class="group">Money</div>
       <a href="{% url 'receivable' %}" class="{% if u == 'receivable' %}on{% endif %}">Receivable</a>
       {% if is_admin %}

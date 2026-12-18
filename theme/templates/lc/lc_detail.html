@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}L/C {{ lc.lc_no }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>L/C {{ lc.lc_no }} <span class="badge {% if lc.status == 'active' %}ok{% else %}muted{% endif %}" style="vertical-align:middle">{{ lc.get_status_display }}</span></h1>
+  <p>ID {{ lc.display_id }} - {{ lc.get_lc_type_display }} - {{ lc.lc_date|date:"d M Y" }}</p></div>
+  <div class="row"><a class="btn ghost" href="{% url 'lc_edit' lc.pk %}">Edit</a>
+    <form method="post" action="{% url 'lc_delete' lc.pk %}" onsubmit="return confirm('Delete L/C {{ lc.lc_no }} and all {{ charges|length }} charge(s) recorded against it? This cannot be undone.')">{% csrf_token %}<button class="btn danger">Delete</button></form>
+    <a class="btn ghost" href="{% url 'lc_list' %}">All L/Cs</a></div></div>
+
+<div class="card mb"><h2>L/C information</h2>
+  <div class="lcgrid facts">
+    <div><span class="muted">Bank</span><br>{{ lc.bank_name|default:"-" }}</div>
+    <div><span class="muted">{% if lc.lc_type == 'export' %}Exporter{% else %}Importer{% endif %}</span><br>{{ lc.importer_name|default:"-" }}</div>
+    <div><span class="muted">PI no / date</span><br>{{ lc.pi_no|default:"-" }}{% if lc.pi_date %} - {{ lc.pi_date|date:"d M Y" }}{% endif %}</div>
+    <div><span class="muted">Beneficiary</span><br>{{ lc.beneficiary|default:"-" }}</div>
+    <div><span class="muted">Beneficiary bank</span><br>{{ lc.beneficiary_bank|default:"-" }}</div>
+    <div><span class="muted">Beneficiary details</span><br>{{ lc.beneficiary_details|default:"-" }}</div>
+    <div><span class="muted">MC name</span><br>{{ lc.mc_name|default:"-" }}</div>
+    <div><span class="muted">MC no / date</span><br>{{ lc.mc_no|default:"-" }}{% if lc.mc_date %} - {{ lc.mc_date|date:"d M Y" }}{% endif %}</div>
+    <div><span class="muted">L/C USD x rate</span><br>{{ lc.lc_usd|floatformat:2 }} x {{ lc.exchange_rate|floatformat:4 }}</div>
+  </div>
+  {% if lc.remarks %}<p style="margin:.8rem 0 0"><span class="muted">Remarks</span><br>{{ lc.remarks }}</p>{% endif %}</div>
+
+<div class="card flush mb"><div class="card-head" style="padding:.9rem 1rem 0"><h2 style="margin:0">Charges</h2></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Date</th><th>Type</th><th>Charge</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead>
+    <tbody>{% for c in charges %}<tr><td class="nowrap">{{ c.date|date:"d M Y" }}</td><td>{{ c.charge_type.get_kind_display }}</td><td>{{ c.charge_type.name }}</td><td>{{ c.note|default:"-" }}</td>
+      <td class="r">{{ c.amount|money }}</td>
+      <td class="right"><form method="post" action="{% url 'lc_charge_delete' lc.pk c.pk %}" onsubmit="return confirm('Remove this charge?')">{% csrf_token %}<button class="btn sm danger">Remove</button></form></td></tr>
+    {% empty %}<tr><td colspan="6" class="empty">No charges recorded yet.</td></tr>{% endfor %}</tbody></table></div>
+  <form method="post" action="{% url 'lc_charge_add' lc.pk %}" class="no-print" style="padding:1rem;border-top:1px solid var(--line)">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <div class="filters" style="margin:0">
+      <div style="min-width:260px"><label for="{{ form.charge_type.id_for_label }}">Add a charge</label>{{ form.charge_type }}{{ form.charge_type.errors }}</div>
+      <div><label for="{{ form.amount.id_for_label }}">Amount (tk)</label>{{ form.amount }}{{ form.amount.errors }}</div>
+      <div><label for="{{ form.date.id_for_label }}">Date</label>{{ form.date }}{{ form.date.errors }}</div>
+      <div style="min-width:180px"><label for="{{ form.note.id_for_label }}">Note (optional)</label>{{ form.note }}{{ form.note.errors }}</div>
+      <button class="btn" type="submit">Add charge</button></div></form></div>
+
+<div class="card" style="max-width:420px"><h2>Cost of this L/C</h2>
+  <dl class="kv"><dt>L/C value (BDT)</dt><dd>{{ lc.lc_bdt|money }}</dd>
+    <dt>Bank charges</dt><dd>{{ bank|money }}</dd><dt>L/C charges</dt><dd>{{ other|money }}</dd>
+    <dt>All charges</dt><dd>{{ total_charges|money }}</dd><div class="sep"></div>
+    <dt>Total cost</dt><dd>{{ total_cost|money }}</dd></dl></div>
+{% endblock %}

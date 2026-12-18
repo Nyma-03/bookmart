@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}L/C report{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>L/C report</h1><p>{{ period.label }} - {{ totals.count }} L/C{{ totals.count|pluralize }}</p></div>
+  <div class="row no-print"><a class="btn ghost" href="?{{ csv_query }}{% if csv_query %}&{% endif %}format=csv">Download CSV</a><button class="btn ghost" onclick="window.print()">Print</button><a class="btn ghost" href="{% url 'lc_list' %}">L/C entries</a></div></div>
+{% include 'partials/period_filter.html' %}
+<form class="filters no-print" method="get">
+  <input type="hidden" name="period" value="{{ period.preset }}">{% if period.preset == 'custom' %}<input type="hidden" name="from" value="{{ period.start|date:'Y-m-d' }}"><input type="hidden" name="to" value="{{ period.end|date:'Y-m-d' }}">{% endif %}
+  <div style="min-width:240px"><label for="q">Search</label><input type="search" id="q" name="q" value="{{ f.q }}" placeholder="L/C no, bank, importer, PI no"></div>
+  <div><label for="type">Type</label><select id="type" name="type"><option value="">All</option>{% for k, v in types %}<option value="{{ k }}" {% if f.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for k, v in statuses %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <button class="btn ghost" type="submit">Filter</button></form>
+
+<div class="card mb" style="max-width:460px"><h2>Summary</h2>
+  <dl class="kv"><dt>Total L/C value (USD)</dt><dd>{{ totals.usd|floatformat:2 }}</dd><dt>Total L/C value (BDT)</dt><dd>{{ totals.bdt|money }}</dd>
+    <dt>Bank charges</dt><dd>{{ totals.bank|money }}</dd><dt>L/C charges</dt><dd>{{ totals.other|money }}</dd><div class="sep"></div>
+    <dt>Total cost</dt><dd>{{ totals.cost|money }}</dd></dl></div>
+
+<div class="card flush mb"><div class="card-head" style="padding:.9rem 1rem 0"><h2 style="margin:0">Charges by name</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>Type</th><th>Charge</th><th class="r">Total</th></tr></thead>
+  <tbody>{% for c in by_charge %}<tr><td>{% if c.charge_type__kind == 'bank' %}BANK{% else %}L/C{% endif %}</td><td>{{ c.charge_type__name }}</td><td class="r">{{ c.total|money }}</td></tr>
+  {% empty %}<tr><td colspan="3" class="empty">No charges in this period.</td></tr>{% endfor %}</tbody></table></div></div>
+
+<div class="card flush"><div class="card-head" style="padding:.9rem 1rem 0"><h2 style="margin:0">L/Cs</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>ID</th><th>L/C no</th><th>Date</th><th>Bank</th><th class="r">USD</th><th class="r">L/C BDT</th><th class="r">Bank chg</th><th class="r">L/C chg</th><th class="r">Total cost</th><th>Status</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ r.lc.display_id }}</td><td><a href="{% url 'lc_detail' r.lc.pk %}">{{ r.lc.lc_no }}</a></td><td class="nowrap">{{ r.lc.lc_date|date:"d M Y" }}</td><td>{{ r.lc.bank_name|default:"-" }}</td>
+    <td class="r">{{ r.lc.lc_usd|floatformat:2 }}</td><td class="r">{{ r.lc.lc_bdt|money }}</td><td class="r">{{ r.bank|money }}</td><td class="r">{{ r.other|money }}</td><td class="r"><b>{{ r.cost|money }}</b></td><td>{{ r.lc.get_status_display }}</td></tr>
+  {% empty %}<tr><td colspan="10" class="empty">Nothing in this period.</td></tr>{% endfor %}</tbody>
+  {% if rows %}<tfoot><tr><th colspan="4">Total</th><th class="r">{{ totals.usd|floatformat:2 }}</th><th class="r">{{ totals.bdt|money }}</th><th class="r">{{ totals.bank|money }}</th><th class="r">{{ totals.other|money }}</th><th class="r">{{ totals.cost|money }}</th><th></th></tr></tfoot>{% endif %}
+</table></div></div>
+{% endblock %}

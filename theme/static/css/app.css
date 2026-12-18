@@ -268,3 +268,10 @@ ul.results li button .t { font-weight: 600; } ul.results li button .a { color: v
 .quick .field { margin-bottom: .55rem; } .quick .row { margin-top: .5rem; }
 .quick-err { color: var(--bad); font-size: .88rem; margin: .3rem 0 0; }
 .picker .quick { overflow-y: auto; }
+
+/* ---- L/C screens ---- */
+.lcgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.4rem; }
+.lcgrid.facts { gap: .8rem 1.4rem; font-size: .93rem; }
+.lcgrid.facts > div { min-width: 0; word-break: break-word; }
+tfoot th { background: #f3f6f5; font-weight: 700; border-top: 2px solid var(--line); }
+@media (max-width: 720px) { .lcgrid { grid-template-columns: 1fr; } }
