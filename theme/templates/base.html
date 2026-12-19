@@ -1,4 +1,4 @@
-{% load static money %}<!DOCTYPE html>
+{% load static money icons %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -21,39 +21,39 @@
     <a class="brand" href="{% url 'home' %}">{% include 'partials/brand.html' with c=company %}</a>
     <nav>
     {% if is_platform %}
-      <a href="{% url 'platform_home' %}" class="{% if u == 'platform_home' or u == 'platform_company_edit' %}on{% endif %}">Companies</a>
-      <a href="{% url 'platform_company_add' %}" class="{% if u == 'platform_company_add' %}on{% endif %}">Add a company</a>
+      <a href="{% url 'platform_home' %}" class="{% if u == 'platform_home' or u == 'platform_company_edit' %}on{% endif %}">{% icon 'briefcase' %}<span class="lbl">Companies</span></a>
+      <a href="{% url 'platform_company_add' %}" class="{% if u == 'platform_company_add' %}on{% endif %}">{% icon 'plus-circle' %}<span class="lbl">Add a company</span></a>
     {% elif is_staff_role %}
-      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">Dashboard</a>
+      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}on{% endif %}">{% icon 'home' %}<span class="lbl">Dashboard</span></a>
       <div class="group">Selling</div>
-      <a href="{% url 'create_sale' %}" class="{% if u == 'create_sale' or u == 'edit_invoice' %}on{% endif %}">New bill</a>
-      <a href="{% url 'sales_list' %}" class="{% if u == 'sales_list' or u == 'invoice_detail' %}on{% endif %}">Sales &amp; bills</a>
-      <a href="{% url 'payment_list' %}" class="{% if u == 'payment_list' or u == 'payment_detail' %}on{% endif %}">Payments received</a>
-      <a href="{% url 'client_list' %}" class="{% if u|slice:':7' == 'client_' %}on{% endif %}">Clients</a>
+      <a href="{% url 'create_sale' %}" class="{% if u == 'create_sale' or u == 'edit_invoice' %}on{% endif %}">{% icon 'plus-circle' %}<span class="lbl">New bill</span></a>
+      <a href="{% url 'sales_list' %}" class="{% if u == 'sales_list' or u == 'invoice_detail' %}on{% endif %}">{% icon 'file-text' %}<span class="lbl">Sales &amp; bills</span></a>
+      <a href="{% url 'payment_list' %}" class="{% if u == 'payment_list' or u == 'payment_detail' %}on{% endif %}">{% icon 'credit-card' %}<span class="lbl">Payments received</span></a>
+      <a href="{% url 'client_list' %}" class="{% if u|slice:':7' == 'client_' %}on{% endif %}">{% icon 'user' %}<span class="lbl">Clients</span></a>
       <div class="group">Stock</div>
-      <a href="{% url 'stock_list' %}" class="{% if u == 'stock_list' or u == 'add_book' or u == 'edit_book' %}on{% endif %}">{{ ITEMS }} &amp; stock</a>
-      <a href="{% url 'purchase_list' %}" class="{% if u|slice:':9' == 'purchase_' %}on{% endif %}">Purchases</a>
-      <a href="{% url 'supplier_list' %}" class="{% if u|slice:':9' == 'supplier_' %}on{% endif %}">Suppliers</a>
+      <a href="{% url 'stock_list' %}" class="{% if u == 'stock_list' or u == 'add_book' or u == 'edit_book' %}on{% endif %}">{% icon 'package' %}<span class="lbl">{{ ITEMS }} &amp; stock</span></a>
+      <a href="{% url 'purchase_list' %}" class="{% if u|slice:':9' == 'purchase_' %}on{% endif %}">{% icon 'shopping-bag' %}<span class="lbl">Purchases</span></a>
+      <a href="{% url 'supplier_list' %}" class="{% if u|slice:':9' == 'supplier_' %}on{% endif %}">{% icon 'truck' %}<span class="lbl">Suppliers</span></a>
       {% if is_admin %}
       <div class="group">L/C</div>
-      <a href="{% url 'lc_list' %}" class="{% if u == 'lc_list' or u == 'lc_add' or u == 'lc_edit' or u == 'lc_detail' %}on{% endif %}">L/C entries</a>
-      <a href="{% url 'charge_type_list' %}" class="{% if u|slice:':7' == 'charge_' %}on{% endif %}">L/C charges</a>
-      <a href="{% url 'lc_report' %}" class="{% if u == 'lc_report' %}on{% endif %}">L/C report</a>
+      <a href="{% url 'lc_list' %}" class="{% if u == 'lc_list' or u == 'lc_add' or u == 'lc_edit' or u == 'lc_detail' %}on{% endif %}">{% icon 'globe' %}<span class="lbl">L/C entries</span></a>
+      <a href="{% url 'charge_type_list' %}" class="{% if u|slice:':7' == 'charge_' %}on{% endif %}">{% icon 'tag' %}<span class="lbl">L/C charges</span></a>
+      <a href="{% url 'lc_report' %}" class="{% if u == 'lc_report' %}on{% endif %}">{% icon 'pie-chart' %}<span class="lbl">L/C report</span></a>
       {% endif %}
       <div class="group">Money</div>
-      <a href="{% url 'receivable' %}" class="{% if u == 'receivable' %}on{% endif %}">Receivable</a>
+      <a href="{% url 'receivable' %}" class="{% if u == 'receivable' %}on{% endif %}">{% icon 'arrow-down-circle' %}<span class="lbl">Receivable</span></a>
       {% if is_admin %}
-      <a href="{% url 'payable' %}" class="{% if u == 'payable' %}on{% endif %}">Payable</a>
-      <a href="{% url 'reports' %}" class="{% if u == 'reports' %}on{% endif %}">Reports</a>
+      <a href="{% url 'payable' %}" class="{% if u == 'payable' %}on{% endif %}">{% icon 'arrow-up-circle' %}<span class="lbl">Payable</span></a>
+      <a href="{% url 'reports' %}" class="{% if u == 'reports' %}on{% endif %}">{% icon 'bar-chart' %}<span class="lbl">Reports</span></a>
       {% endif %}
       <div class="group">Help</div>
-      <a href="{% url 'chat' %}" class="{% if u|slice:':4' == 'chat' %}on{% endif %}">{% if is_admin %}Messages{% else %}Ask the owner{% endif %}{% if chat_unread %}<span class="pill">{{ chat_unread }}</span>{% endif %}</a>
-      {% if is_admin %}<a href="{% url 'team' %}" class="{% if u|slice:':4' == 'team' %}on{% endif %}">Team</a>
-      <a href="{% url 'company_settings' %}" class="{% if u == 'company_settings' %}on{% endif %}">Company &amp; logo</a>{% endif %}
+      <a href="{% url 'chat' %}" class="{% if u|slice:':4' == 'chat' %}on{% endif %}">{% icon 'message' %}<span class="lbl">{% if is_admin %}Messages{% else %}Ask the owner{% endif %}</span>{% if chat_unread %}<span class="pill">{{ chat_unread }}</span>{% endif %}</a>
+      {% if is_admin %}<a href="{% url 'team' %}" class="{% if u|slice:':4' == 'team' %}on{% endif %}">{% icon 'users' %}<span class="lbl">Team</span></a>
+      <a href="{% url 'company_settings' %}" class="{% if u == 'company_settings' %}on{% endif %}">{% icon 'briefcase' %}<span class="lbl">Company &amp; logo</span></a>{% endif %}
     {% else %}
-      <a href="{% url 'portal_home' %}" class="{% if u == 'portal_home' or u == 'portal_invoice' %}on{% endif %}">My purchases</a>
-      <a href="{% url 'portal_payments' %}" class="{% if u == 'portal_payments' or u == 'portal_receipt' %}on{% endif %}">My payments</a>
-      <a href="{% url 'chat' %}" class="{% if u|slice:':4' == 'chat' %}on{% endif %}">Message the shop{% if chat_unread %}<span class="pill">{{ chat_unread }}</span>{% endif %}</a>
+      <a href="{% url 'portal_home' %}" class="{% if u == 'portal_home' or u == 'portal_invoice' %}on{% endif %}">{% icon 'shopping-bag' %}<span class="lbl">My purchases</span></a>
+      <a href="{% url 'portal_payments' %}" class="{% if u == 'portal_payments' or u == 'portal_receipt' %}on{% endif %}">{% icon 'credit-card' %}<span class="lbl">My payments</span></a>
+      <a href="{% url 'chat' %}" class="{% if u|slice:':4' == 'chat' %}on{% endif %}">{% icon 'message' %}<span class="lbl">Message the shop</span>{% if chat_unread %}<span class="pill">{{ chat_unread }}</span>{% endif %}</a>
     {% endif %}
     </nav>
     <div class="who">

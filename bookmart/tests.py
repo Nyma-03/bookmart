@@ -1482,3 +1482,62 @@ class LetterOfCreditStockAndLedger(Base):
         text = self.client.get(reverse("lc_report") + "?period=all&format=csv").content.decode("utf-8-sig")
         self.assertIn("Bank cost (charges)", text)
         self.assertIn("docs pending", text)
+
+
+class MenuIcons(Base):
+    def test_icon_tag(self):
+        from dashboard.templatetags.icons import icon
+        html = str(icon("home"))
+        self.assertIn('<svg class="ic"', html)
+        self.assertIn('aria-hidden="true"', html)
+        self.assertIn('width="18"', html)
+        self.assertIn('width="16"', str(icon("home", 16)))
+        self.assertEqual(str(icon("no-such-icon")), "")
+
+    def test_every_icon_used_in_a_template_exists(self):
+        import pathlib, re
+        from dashboard.templatetags.icons import ICONS
+        root = pathlib.Path(__file__).resolve().parent.parent / "theme" / "templates"
+        used = set()
+        for f in root.rglob("*.html"):
+            used |= set(re.findall(r"\{%\s*icon\s+'([a-z-]+)'", f.read_text(encoding="utf-8")))
+        self.assertTrue(used)
+        self.assertEqual(used - set(ICONS), set())
+
+    def sidebar(self, user):
+        self.client.force_login(user)
+        html = self.client.get(reverse("home"), follow=True).content.decode()
+        return html.split("<nav>")[1].split("</nav>")[0]
+
+    def test_every_menu_link_has_an_icon_and_keeps_its_words(self):
+        import re
+        nav = self.sidebar(self.owner)
+        links = re.findall(r"<a [^>]*>.*?</a>", nav, re.S)
+        self.assertGreaterEqual(len(links), 15)
+        for link in links:
+            self.assertIn('<svg class="ic"', link, link)
+        for word in ("Dashboard", "New bill", "Sales &amp; bills", "Payments received", "Clients", "Purchases", "Suppliers",
+                     "L/C entries", "L/C charges", "L/C report", "Receivable", "Payable", "Reports", "Messages", "Team", "Company &amp; logo"):
+            self.assertIn(word, nav)
+
+    def test_employee_buyer_and_platform_menus_have_icons_too(self):
+        buyer = make_user("a_buyer", self.co, Profile.BUYER)
+        for user in (self.emp, buyer, self.platform):
+            nav = self.sidebar(user)
+            self.assertIn('<svg class="ic"', nav)
+            self.assertEqual(nav.count("<a "), nav.count('<svg class="ic"'))
+
+    def test_unread_message_badge_still_shows_beside_the_label(self):
+        from chat.models import Message, Thread
+        t = Thread.objects.create(user=self.emp)
+        Message.objects.create(thread=t, sender=self.emp, body="hi")
+        self.client.force_login(self.owner)
+        nav = self.client.get(reverse("dashboard")).content.decode().split("<nav>")[1].split("</nav>")[0]
+        self.assertRegex(nav, r'Messages</span><span class="pill">')
+
+    def test_dashboard_tiles_and_buttons_have_icons(self):
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        tiles = html.split('id="tiles"')[1].split("</div>\n\n")[0]
+        self.assertEqual(tiles.count('<div class="k"><svg class="ic"'), 9)
+        self.assertIn("New bill", html)

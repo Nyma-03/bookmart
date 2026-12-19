@@ -1,20 +1,20 @@
-{% extends 'base.html' %}{% load money %}
+{% extends 'base.html' %}{% load money icons %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Dashboard</h1><p>Tap a box to see what is inside it.</p></div>
-  <div class="row"><a class="btn" href="{% url 'create_sale' %}">New bill</a><a class="btn ghost" href="{% url 'stock_list' %}">Stock</a></div></div>
+  <div class="row"><a class="btn" href="{% url 'create_sale' %}">{% icon 'plus-circle' 16 %}New bill</a><a class="btn ghost" href="{% url 'stock_list' %}">{% icon 'package' 16 %}Stock</a></div></div>
 {% include 'partials/period_filter.html' %}
 
 <div class="tiles" id="tiles">
-  <button type="button" class="tile" data-panel="p-sales" aria-pressed="true"><div class="k">Sales</div><div class="v">{{ sales_total|money }}</div><div class="s">{{ sales_count }} bill{{ sales_count|pluralize }}</div></button>
-  <button type="button" class="tile" data-panel="p-cash" aria-pressed="false"><div class="k">Cash sales</div><div class="v">{{ cash_total|money }}</div><div class="s">paid at the counter</div></button>
-  <button type="button" class="tile" data-panel="p-credit" aria-pressed="false"><div class="k">Credit sales</div><div class="v">{{ credit_total|money }}</div><div class="s">sold on credit</div></button>
-  <button type="button" class="tile" data-panel="p-collected" aria-pressed="false"><div class="k">Money received</div><div class="v">{{ collected|money }}</div><div class="s">payments in this period</div></button>
-  {% if admin %}<button type="button" class="tile" data-panel="p-purchases" aria-pressed="false"><div class="k">Purchases</div><div class="v">{{ purchases_total|money }}</div><div class="s">bought from suppliers</div></button>{% endif %}
-  <button type="button" class="tile" data-panel="p-stock" aria-pressed="false"><div class="k">{% if admin %}Stock value{% else %}{{ ITEMS }} in stock{% endif %}</div><div class="v">{% if admin %}{{ stock_value|money }}{% else %}{{ stock_qty|num }}{% endif %}</div><div class="s">{{ stock_qty|num }} {{ items }}{% if low_books %} - <b class="neg">{{ low_books|length }} running low</b>{% endif %}</div></button>
-  <button type="button" class="tile due" data-panel="p-receivable" aria-pressed="false"><div class="k">Receivable</div><div class="v">{{ receivable|money }}</div><div class="s">clients owe us</div></button>
-  {% if admin %}<button type="button" class="tile due" data-panel="p-payable" aria-pressed="false"><div class="k">Payable</div><div class="v">{{ payable|money }}</div><div class="s">we owe suppliers</div></button>{% endif %}
-  <button type="button" class="tile" data-panel="p-clients" aria-pressed="false"><div class="k">Clients</div><div class="v">{{ clients_count|num }}</div><div class="s">{% if new_signups %}{{ new_signups }} signed up themselves{% else %}registered{% endif %}</div></button>
+  <button type="button" class="tile" data-panel="p-sales" aria-pressed="true"><div class="k">{% icon 'trending-up' 16 %}Sales</div><div class="v">{{ sales_total|money }}</div><div class="s">{{ sales_count }} bill{{ sales_count|pluralize }}</div></button>
+  <button type="button" class="tile" data-panel="p-cash" aria-pressed="false"><div class="k">{% icon 'dollar' 16 %}Cash sales</div><div class="v">{{ cash_total|money }}</div><div class="s">paid at the counter</div></button>
+  <button type="button" class="tile" data-panel="p-credit" aria-pressed="false"><div class="k">{% icon 'clock' 16 %}Credit sales</div><div class="v">{{ credit_total|money }}</div><div class="s">sold on credit</div></button>
+  <button type="button" class="tile" data-panel="p-collected" aria-pressed="false"><div class="k">{% icon 'credit-card' 16 %}Money received</div><div class="v">{{ collected|money }}</div><div class="s">payments in this period</div></button>
+  {% if admin %}<button type="button" class="tile" data-panel="p-purchases" aria-pressed="false"><div class="k">{% icon 'shopping-bag' 16 %}Purchases</div><div class="v">{{ purchases_total|money }}</div><div class="s">bought from suppliers</div></button>{% endif %}
+  <button type="button" class="tile" data-panel="p-stock" aria-pressed="false"><div class="k">{% icon 'package' 16 %}{% if admin %}Stock value{% else %}{{ ITEMS }} in stock{% endif %}</div><div class="v">{% if admin %}{{ stock_value|money }}{% else %}{{ stock_qty|num }}{% endif %}</div><div class="s">{{ stock_qty|num }} {{ items }}{% if low_books %} - <b class="neg">{{ low_books|length }} running low</b>{% endif %}</div></button>
+  <button type="button" class="tile due" data-panel="p-receivable" aria-pressed="false"><div class="k">{% icon 'arrow-down-circle' 16 %}Receivable</div><div class="v">{{ receivable|money }}</div><div class="s">clients owe us</div></button>
+  {% if admin %}<button type="button" class="tile due" data-panel="p-payable" aria-pressed="false"><div class="k">{% icon 'arrow-up-circle' 16 %}Payable</div><div class="v">{{ payable|money }}</div><div class="s">we owe suppliers</div></button>{% endif %}
+  <button type="button" class="tile" data-panel="p-clients" aria-pressed="false"><div class="k">{% icon 'user' 16 %}Clients</div><div class="v">{{ clients_count|num }}</div><div class="s">{% if new_signups %}{{ new_signups }} signed up themselves{% else %}registered{% endif %}</div></button>
 </div>
 
 {% comment %}Each panel is a short list; the full list is one click away.{% endcomment %}
