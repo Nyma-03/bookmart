@@ -1,11 +1,11 @@
-{% extends 'base.html' %}
+{% extends 'base.html' %}{% load static %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>{{ title }}</h1><p>L/C basic information. Only the L/C number is required; add the rest when you have it.</p></div></div>
 <form method="post" class="card" id="lcForm" novalidate>{% csrf_token %}
   {{ form.non_field_errors }}
   <div class="lcgrid">
-    <div class="field"><label for="{{ form.lc_type.id_for_label }}">L/C type</label>{{ form.lc_type }}{{ form.lc_type.errors }}</div>
+    <div class="field"><label for="{{ form.lc_type.id_for_label }}">L/C type</label>{{ form.lc_type }}{{ form.lc_type.errors }}<span class="help">Type to see suggestions, or write your own.</span></div>
     <div class="field"><label>L/C ID</label><input type="text" value="{{ lc_id }}" readonly tabindex="-1" style="background:#eef1f0"></div>
 
     <div class="field"><label for="{{ form.lc_no.id_for_label }}">L/C no</label>{{ form.lc_no }}{{ form.lc_no.errors }}</div>
@@ -30,13 +30,16 @@
     <div class="field"><label for="{{ form.exchange_rate.id_for_label }}">L/C exchange rate</label>{{ form.exchange_rate }}{{ form.exchange_rate.errors }}</div>
 
     <div class="field"><label for="{{ form.lc_bdt.id_for_label }}">L/C BDT</label>{{ form.lc_bdt }}{{ form.lc_bdt.errors }}<span class="help">Worked out from USD x rate; you can overwrite it.</span></div>
-    <div class="field"><label for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}{{ form.status.errors }}</div>
+    <div class="field"><label>Status</label><div style="padding:.45rem 0"><span class="badge {% if lc.is_closed %}muted{% else %}ok{% endif %}">{% if lc %}{{ lc.get_status_display }}{% else %}ACTIVE{% endif %}</span>
+      <span class="help" style="display:block">It becomes CLOSED when you close the L/C; that is when its goods go into stock.</span></div></div>
 
     <div class="field" style="grid-column:1/-1"><label for="{{ form.remarks.id_for_label }}">Remarks</label>{{ form.remarks }}{{ form.remarks.errors }}</div>
   </div>
   <div class="row" style="margin-top:.4rem"><button class="btn" type="submit">Save</button>
     <a class="btn ghost" href="{% if lc %}{% url 'lc_detail' lc.pk %}{% else %}{% url 'lc_list' %}{% endif %}">Cancel</a></div>
 </form>
+<script type="application/json" id="type-names">{{ type_names|safe }}</script>
+<script src="{% static 'js/lc.js' %}"></script>
 <script>
 (function () {
   var usd = document.getElementById('{{ form.lc_usd.id_for_label }}'), rate = document.getElementById('{{ form.exchange_rate.id_for_label }}'),

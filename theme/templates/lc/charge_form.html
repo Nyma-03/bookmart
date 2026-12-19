@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ title }}</h1><p>On L/C {{ lc.lc_no }}.</p></div></div>
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+  <button class="btn" type="submit">Save</button> <a class="btn ghost" href="{% url 'lc_detail' lc.pk %}">Cancel</a>
+</form>
+{% endblock %}

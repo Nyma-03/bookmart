@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% load static money %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ title }}</h1><p>On L/C {{ lc.lc_no }}. Empty prices are worked out when the L/C closes (cost now would be {{ default_cost|money }} a unit).</p></div></div>
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}{{ field.errors }}</div>{% endfor %}
+  <button class="btn" type="submit">Save</button> <a class="btn ghost" href="{% url 'lc_detail' lc.pk %}">Cancel</a>
+</form>
+<script type="application/json" id="product-names">{{ product_names|safe }}</script>
+<script src="{% static 'js/lc.js' %}"></script>
+{% endblock %}

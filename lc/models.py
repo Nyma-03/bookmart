@@ -17,15 +17,17 @@ DEFAULT_CHARGES = [
 ]
 
 
+# Suggestions for the "L/C type" box (it is free text, so owners can type their own, e.g. BACK TO BACK).
+DEFAULT_LC_TYPES = ["IMPORT", "EXPORT"]
+
+
 class LetterOfCredit(models.Model):
-    IMPORT, EXPORT = "import", "export"
-    TYPES = [(IMPORT, "IMPORT"), (EXPORT, "EXPORT")]
     ACTIVE, CLOSED = "active", "closed"
     STATUS = [(ACTIVE, "ACTIVE"), (CLOSED, "CLOSED")]
 
     company = models.ForeignKey("accounts.Company", on_delete=models.PROTECT, related_name="+")
     number = models.PositiveIntegerField(editable=False)          # the "L/C ID": 1, 2, 3 ... per company
-    lc_type = models.CharField("L/C type", max_length=10, choices=TYPES, default=IMPORT)
+    lc_type = models.CharField("L/C type", max_length=40, default="IMPORT")
     lc_no = models.CharField("L/C no", max_length=60)
     lc_date = models.DateField("L/C date", default=timezone.localdate)
     bank_name = models.CharField("Bank name", max_length=120, blank=True)
@@ -43,6 +45,8 @@ class LetterOfCredit(models.Model):
     lc_bdt = models.DecimalField("L/C BDT", max_digits=16, decimal_places=2, default=0)
     remarks = models.CharField("Remarks", max_length=500, blank=True)
     status = models.CharField(max_length=10, choices=STATUS, default=ACTIVE)
+    closed_at = models.DateTimeField(null=True, blank=True)   # goods go into stock at this moment
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -57,6 +61,10 @@ class LetterOfCredit(models.Model):
     @property
     def display_id(self):
         return f"{self.number:05d}"
+
+    @property
+    def is_closed(self):
+        return self.status == self.CLOSED
 
     def _charges_total(self, kind=None):
         qs = self.charges.all()
@@ -78,8 +86,52 @@ class LetterOfCredit(models.Model):
 
     @property
     def total_cost(self):
-        """What this L/C really cost in taka: its value plus every charge booked against it."""
+        """What this L/C really cost in taka: its value plus every charge booked against it (the bank cost)."""
         return self.lc_bdt + self.total_charges
+
+    @property
+    def total_qty(self):
+        return self.items.aggregate(t=Sum("quantity"))["t"] or 0
+
+    @property
+    def default_unit_cost(self):
+        """Cost of one unit when nothing was typed: the whole cost of the L/C shared over all the quantity."""
+        qty = self.total_qty
+        return (self.total_cost / qty).quantize(Decimal("0.01")) if qty else Decimal("0")
+
+
+class LCItem(models.Model):
+    """A product that arrives on this L/C. It goes into stock only when the L/C is closed."""
+    lc = models.ForeignKey(LetterOfCredit, on_delete=models.CASCADE, related_name="items")
+    product_name = models.CharField("Product name", max_length=200)
+    quantity = models.PositiveIntegerField("Qty (net weight)")
+    cost_price = models.DecimalField("Cost price", max_digits=10, decimal_places=2, null=True, blank=True,
+                                     help_text="Empty = the whole L/C cost shared over the quantity")
+    sell_price = models.DecimalField("Selling price", max_digits=10, decimal_places=2, null=True, blank=True,
+                                     help_text="Empty = same as the cost price")
+    book = models.ForeignKey("inventory.Book", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    stocked_cost = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)   # cost used when stocked
+
+    class Meta:
+        ordering = ["id"]
+
+    @property
+    def unit_cost(self):
+        return self.cost_price if self.cost_price is not None else self.lc.default_unit_cost
+
+    @property
+    def unit_sell(self):
+        return self.sell_price if self.sell_price is not None else self.unit_cost
+
+    @property
+    def cost_value(self):
+        return self.unit_cost * self.quantity
+
+
+class LCSetup(models.Model):
+    """Remembers that the standard charge names were already loaded, so deleting them never brings them back."""
+    company = models.OneToOneField("accounts.Company", on_delete=models.CASCADE, related_name="+")
+    defaults_loaded = models.BooleanField(default=False)
 
 
 class ChargeType(models.Model):

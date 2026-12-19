@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% load money %}
+{% block title %}L/C ledger {{ lc.lc_no }}{% endblock %}
+{% block content %}
+<div class="page-head no-print"><div><h1>L/C ledger - {{ lc.lc_no }}</h1><p>Every cost of this L/C, date by date. Print it or choose "Save as PDF" in the print window.</p></div>
+  <div class="row"><button class="btn" onclick="window.print()">Print / save as PDF</button><a class="btn ghost" href="{% url 'lc_detail' lc.pk %}">Back to L/C</a></div></div>
+
+<div class="sheet card">
+  <div class="print-only" style="text-align:center;margin-bottom:.8rem"><div style="font-size:1.25rem;font-weight:700">{{ company.name }}</div>
+    {% if company.address %}<div>{{ company.address }}</div>{% endif %}<div style="font-weight:600;margin-top:.3rem">L/C COST LEDGER</div></div>
+
+  <div class="facts2">
+    <div><span class="k">L/C no</span><b>{{ lc.lc_no }}</b> (ID {{ lc.display_id }})</div>
+    <div><span class="k">Type</span>{{ lc.lc_type }}</div>
+    <div><span class="k">{% if lc.lc_type == 'EXPORT' %}Exporter{% else %}Importer{% endif %}</span>{{ lc.importer_name|default:"-" }}</div>
+    <div><span class="k">Issue date</span>{{ lc.lc_date|date:"d M Y" }}</div>
+    <div><span class="k">Bank</span>{{ lc.bank_name|default:"-" }}</div>
+    <div><span class="k">PI no / date</span>{{ lc.pi_no|default:"-" }}{% if lc.pi_date %} / {{ lc.pi_date|date:"d M Y" }}{% endif %}</div>
+    <div><span class="k">Beneficiary</span>{{ lc.beneficiary|default:"-" }}</div>
+    <div><span class="k">L/C value (USD)</span>{{ lc.lc_usd|floatformat:2 }}</div>
+    <div><span class="k">Exchange rate</span>{{ lc.exchange_rate|floatformat:4 }}</div>
+    <div><span class="k">Equivalent BDT</span>{{ lc.lc_bdt|money }}</div>
+    <div style="grid-column:1/-1"><span class="k">Status</span><b>{{ lc.get_status_display }}</b>{% if lc.is_closed and lc.closed_at %} on {{ lc.closed_at|date:"d M Y" }}{% endif %}{% if lc.remarks %} - <span class="remark" style="color:inherit">{{ lc.remarks }}</span>{% endif %}</div>
+  </div>
+
+  {% if items %}<h2>Products</h2>
+  <div class="tablewrap"><table><thead><tr><th>Product name</th><th class="r">Qty (net weight)</th><th class="r">Cost price</th><th class="r">Selling price</th></tr></thead>
+    <tbody>{% for i in items %}<tr><td>{{ i.product_name }}</td><td class="r">{{ i.quantity }}</td><td class="r">{{ i.unit_cost|money }}</td><td class="r">{{ i.unit_sell|money }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th>Total</th><th class="r">{{ total_qty }}</th><th colspan="2"></th></tr></tfoot></table></div>{% endif %}
+
+  <h2>Costing, date wise</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th style="width:110px">Date</th><th>Particulars</th><th>Remarks</th><th class="r">Amount</th></tr></thead>
+    <tbody>{% for d in days %}{% for c in d.entries %}<tr><td class="nowrap">{% if forloop.first %}{{ d.date|date:"d M Y" }}{% endif %}</td><td>{{ c.charge_type.name }}</td><td>{{ c.note|default:"" }}</td><td class="r">{{ c.amount|money }}</td></tr>{% endfor %}
+      <tr class="sub"><td></td><td colspan="2" class="r">Sub total</td><td class="r">{{ d.subtotal|money }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">No charges recorded.</td></tr>{% endfor %}</tbody></table></div>
+
+  {% if days|length > 1 %}<h2>At a glance</h2>
+  <div class="tablewrap"><table><thead><tr><th>Date</th><th class="r">Cost on the day</th><th class="r">Total so far</th></tr></thead>
+    <tbody>{% for d in days %}<tr><td>{{ d.date|date:"d M Y" }}</td><td class="r">{{ d.subtotal|money }}</td><td class="r">{{ d.running|money }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+  <h2>Summary</h2>
+  <div class="tablewrap"><table><tbody>
+    <tr><td>Bank cost (all charges)</td><td class="r">{{ total_charges|money }}</td></tr>
+    <tr><td>L/C value: USD {{ lc.lc_usd|floatformat:2 }} at {{ lc.exchange_rate|floatformat:2 }}</td><td class="r">{{ lc.lc_bdt|money }}</td></tr>
+    <tr class="grand"><td>Total cost{% if lc.is_closed %} (final){% endif %}</td><td class="r">{{ total_cost|money }}</td></tr>
+    {% if total_qty %}<tr><td>Cost of one unit ({{ total_qty }} in all)</td><td class="r">{{ lc.default_unit_cost|money }}</td></tr>{% endif %}</tbody></table></div>
+</div>
+{% endblock %}

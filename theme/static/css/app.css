@@ -275,3 +275,23 @@ ul.results li button .t { font-weight: 600; } ul.results li button .a { color: v
 .lcgrid.facts > div { min-width: 0; word-break: break-word; }
 tfoot th { background: #f3f6f5; font-weight: 700; border-top: 2px solid var(--line); }
 @media (max-width: 720px) { .lcgrid { grid-template-columns: 1fr; } }
+
+/* ---- L/C: typeahead boxes, ledger sheet ---- */
+.ta { position: relative; }
+.ta ul.results { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 2px; max-height: 240px; box-shadow: 0 8px 20px rgba(18,48,47,.15); }
+.ta input.picked { border-color: #7fb69b; background: #f3fbf6; }
+.remark { color: var(--muted); font-size: .88rem; font-weight: 400; }
+.print-only { display: none; }
+.sheet h2 { margin: 1.1rem 0 .4rem; font-size: 1.02rem; }
+.sheet table th, .sheet table td { padding: .35rem .55rem; }
+.sheet tr.sub td { background: #f6f8f7; font-weight: 600; border-top: 1px solid var(--line); }
+.sheet tr.grand td { background: #e8eeec; font-weight: 700; font-size: 1.02rem; border-top: 2px solid var(--ink); }
+.sheet .facts2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 2rem; font-size: .92rem; }
+.sheet .facts2 span.k { display: inline-block; min-width: 9.5rem; color: var(--muted); }
+@media print {
+  .print-only { display: block !important; }
+  .sheet { font-size: 12px; }
+  .sheet .card { border: 0; box-shadow: none; padding: 0; }
+  .sheet tr { break-inside: avoid; }
+  @page { margin: 12mm; }
+}

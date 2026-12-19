@@ -1,12 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}L/C charges{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>L/C charges information</h1><p>The charge names you can record against an L/C. Switch one off to hide it; names stay so old L/Cs keep their history.</p></div>
+<div class="page-head"><div><h1>L/C charges information</h1><p>The charge names you can record against an L/C. A name that is already used can't be deleted; untick Active to hide it instead.</p></div>
   <div class="row"><a class="btn" href="{% url 'charge_type_add' %}">New charge</a><a class="btn ghost" href="{% url 'lc_list' %}">L/C entries</a></div></div>
 <div class="card flush"><div class="tablewrap"><table>
-  <thead><tr><th style="width:110px">Type</th><th>Charge name</th><th>Remarks</th><th>Status</th><th></th></tr></thead>
-  <tbody>{% for t in types %}<tr><td>{{ t.get_kind_display }}</td><td>{{ t.name }}</td><td>{{ t.remarks|default:"" }}</td>
+  <thead><tr><th>Charge name</th><th>Remarks</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for t in types %}<tr><td>{{ t.name }}</td><td>{{ t.remarks|default:"" }}</td>
     <td><span class="badge {% if t.is_active %}ok{% else %}muted{% endif %}">{% if t.is_active %}Active{% else %}Off{% endif %}</span></td>
-    <td class="right"><a class="btn sm ghost" href="{% url 'charge_type_edit' t.pk %}" aria-label="Edit {{ t.name }}">&#9998; Edit</a></td></tr>
-  {% empty %}<tr><td colspan="5" class="empty">No charges yet.</td></tr>{% endfor %}</tbody></table></div></div>
+    <td class="right nowrap"><a class="btn sm ghost" href="{% url 'charge_type_edit' t.pk %}" aria-label="Edit {{ t.name }}">&#9998; Edit</a>
+      <form method="post" action="{% url 'charge_type_delete' t.pk %}" style="display:inline" onsubmit="return confirm('Delete the charge {{ t.name|escapejs }}?')">{% csrf_token %}<button class="btn sm danger" aria-label="Delete {{ t.name }}">Delete</button></form></td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">No charges yet. <a href="{% url 'charge_type_add' %}">Add one</a>.</td></tr>{% endfor %}</tbody></table></div></div>
 {% endblock %}

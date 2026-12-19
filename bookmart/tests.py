@@ -1063,7 +1063,7 @@ class LetterOfCreditTests(Base):
         d = {"lc_type": "import", "lc_no": "LC-001", "lc_date": "2026-11-05", "bank_name": "Sonali Bank",
              "importer_name": "Alpha", "pi_no": "PI-9", "pi_date": "", "beneficiary": "Acme Ltd", "beneficiary_bank": "",
              "beneficiary_details": "", "mc_name": "", "mc_no": "", "mc_date": "", "lc_usd": "1000",
-             "exchange_rate": "120.5", "lc_bdt": "", "status": "active", "remarks": ""}
+             "exchange_rate": "120.5", "lc_bdt": "", "remarks": ""}
         d.update(kw)
         return d
 
@@ -1105,10 +1105,10 @@ class LetterOfCreditTests(Base):
     def test_edit_and_delete(self):
         from lc.models import LCCharge, LetterOfCredit
         lc = self.make()
-        r = self.client.post(reverse("lc_edit", args=[lc.pk]), self.lc_data(bank_name="Janata Bank", status="closed"), follow=True)
+        r = self.client.post(reverse("lc_edit", args=[lc.pk]), self.lc_data(bank_name="Janata Bank", remarks="docs pending"), follow=True)
         self.assertContains(r, "updated")
         lc.refresh_from_db()
-        self.assertEqual((lc.bank_name, lc.status), ("Janata Bank", "closed"))
+        self.assertEqual((lc.bank_name, lc.remarks, lc.status), ("Janata Bank", "docs pending", "active"))
         self.client.post(reverse("lc_charge_add", args=[lc.pk]), {"charge_type": self.client.get(reverse("charge_type_list")).context["types"][0].pk,
                                                                    "amount": "100", "date": "2026-11-06"})
         self.assertEqual(LCCharge.objects.count(), 1)
@@ -1213,13 +1213,15 @@ class LetterOfCreditTests(Base):
         self.assertEqual((LetterOfCredit.objects.count(), LCCharge.objects.count()), (1, 1))
 
     def test_list_filters_and_search(self):
+        from lc.models import LetterOfCredit
         self.make("LC-001", bank_name="Sonali Bank")
-        self.make("LC-002", bank_name="Janata Bank", lc_type="export", status="closed")
+        self.make("LC-002", bank_name="Janata Bank", lc_type="export")
+        LetterOfCredit.objects.filter(lc_no="LC-002").update(status="closed")
         self.client.force_login(self.owner)
         url = reverse("lc_list") + "?period=all"
         self.assertContains(self.client.get(url + "&q=janata"), "LC-002")
         self.assertNotContains(self.client.get(url + "&q=janata"), "LC-001")
-        self.assertNotContains(self.client.get(url + "&type=export"), "LC-001")
+        self.assertNotContains(self.client.get(url + "&type=EXPORT"), "LC-001")
         self.assertNotContains(self.client.get(url + "&status=active"), "LC-002")
         self.assertNotContains(self.client.get(reverse("lc_list") + "?from=2030-01-01&to=2030-12-31"), "LC-001")
 
@@ -1243,5 +1245,240 @@ class LetterOfCreditTests(Base):
         self.client.force_login(self.owner)
         html = self.client.get(reverse("lc_add")).content.decode()
         for want in ("L/C type", "L/C ID", "00001", "L/C no", "Bank name", "Importer name", "PI no", "PI date", "Beneficiary bank",
-                     "Beneficiary details", "MC name", "MC no", "MC date", "L/C USD", "L/C exchange rate", "L/C BDT", "Status", "Remarks"):
+                     "Beneficiary details", "MC name", "MC no", "MC date", "L/C USD", "L/C exchange rate", "L/C BDT", "Status", "Remarks",
+                     "type-names"):
             self.assertIn(want, html)
+
+
+class LetterOfCreditStockAndLedger(Base):
+    """Charges, products, closing an L/C into stock, the ledger, and the charge list."""
+    def setUp(self):
+        super().setUp()
+        from lc.models import LetterOfCredit
+        self.client.force_login(self.owner)
+        self.client.post(reverse("lc_add"), {
+            "lc_type": "import", "lc_no": "LC-77", "lc_date": "2026-11-05", "bank_name": "Sonali", "importer_name": "Alpha",
+            "lc_usd": "1000", "exchange_rate": "120.5", "lc_bdt": "", "remarks": "docs pending"})
+        self.lc = LetterOfCredit.objects.get(company=self.co, lc_no="LC-77")
+
+    def ct(self, name):
+        from lc.models import ChargeType
+        self.client.get(reverse("charge_type_list"))
+        return ChargeType.objects.get(company=self.co, name=name)
+
+    def charge(self, name="SWIFT CHARGE", amount="1500", date="2026-11-06", note=""):
+        return self.client.post(reverse("lc_charge_add", args=[self.lc.pk]), {
+            "charge_type": self.ct(name).pk, "amount": amount, "date": date, "note": note}, follow=True)
+
+    def item(self, name="Art Paper", qty="100", cost="", sell=""):
+        return self.client.post(reverse("lc_item_add", args=[self.lc.pk]), {
+            "product_name": name, "quantity": qty, "cost_price": cost, "sell_price": sell}, follow=True)
+
+    def close(self):
+        return self.client.post(reverse("lc_close", args=[self.lc.pk]), follow=True)
+
+    def stock_of(self, title):
+        from inventory.models import Book
+        return Book.objects.filter(company=self.co, title=title).first()
+
+    # --- type + remarks ---
+    def test_type_is_free_text_shown_in_capitals_with_suggestions(self):
+        self.client.post(reverse("lc_edit", args=[self.lc.pk]), {
+            "lc_type": " back  to back ", "lc_no": "LC-77", "lc_date": "2026-11-05", "lc_usd": "1", "exchange_rate": "1", "lc_bdt": ""})
+        self.lc.refresh_from_db()
+        self.assertEqual(self.lc.lc_type, "BACK TO BACK")
+        html = self.client.get(reverse("lc_add")).content.decode()
+        for t in ("IMPORT", "EXPORT", "BACK TO BACK"):
+            self.assertIn(t, html.split('id="type-names"')[1].split("</script>")[0])
+
+    def test_remarks_show_beside_the_status(self):
+        self.assertContains(self.client.get(reverse("lc_list") + "?period=all"), "docs pending")
+        self.assertContains(self.client.get(reverse("lc_detail", args=[self.lc.pk])), "docs pending")
+        self.assertContains(self.client.get(reverse("lc_ledger", args=[self.lc.pk])), "docs pending")
+
+    # --- charge names list ---
+    def test_charge_list_has_no_type_column_and_has_delete(self):
+        html = self.client.get(reverse("charge_type_list")).content.decode()
+        self.assertNotIn("<th>Type</th>", html)
+        self.assertIn("Delete", html)
+        self.assertIn("Edit", html)
+
+    def test_delete_a_charge_name_only_when_unused_and_never_refilled(self):
+        from lc.models import ChargeType
+        used = self.ct("SWIFT CHARGE")
+        self.charge("SWIFT CHARGE")
+        r = self.client.post(reverse("charge_type_delete", args=[used.pk]), follow=True)
+        self.assertContains(r, "can&#x27;t be deleted")
+        unused = self.ct("STAMP CHARGE")
+        r = self.client.post(reverse("charge_type_delete", args=[unused.pk]), follow=True)
+        self.assertContains(r, "STAMP CHARGE deleted")
+        ChargeType.objects.filter(company=self.co).exclude(pk=used.pk).delete()
+        self.client.get(reverse("charge_type_list"))
+        self.assertEqual(ChargeType.objects.filter(company=self.co).count(), 1)        # the standard list does not come back
+
+    def test_only_owner_in_own_company_can_delete_charge_names(self):
+        ct = self.ct("STAMP CHARGE")
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        self.assertEqual(self.client.post(reverse("charge_type_delete", args=[ct.pk])).status_code, 404)
+        self.client.force_login(self.emp)
+        self.client.post(reverse("charge_type_delete", args=[ct.pk]))
+        from lc.models import ChargeType
+        self.assertTrue(ChargeType.objects.filter(pk=ct.pk).exists())
+
+    def test_quick_add_a_charge_name(self):
+        import json
+        from lc.models import ChargeType
+        r = self.client.post(reverse("charge_type_quick_add"), json.dumps({"name": " Demurrage  fee "}), content_type="application/json").json()
+        self.assertTrue(r["ok"])
+        self.assertEqual(ChargeType.objects.get(pk=r["charge"]["id"]).name, "Demurrage fee")
+        dup = self.client.post(reverse("charge_type_quick_add"), json.dumps({"name": "demurrage fee"}), content_type="application/json").json()
+        self.assertFalse(dup["ok"])
+
+    def test_charge_picker_hides_its_list_until_typing(self):
+        html = self.client.get(reverse("lc_detail", args=[self.lc.pk])).content.decode()
+        self.assertIn('id="chargeSearch"', html)
+        self.assertIn('id="charge-names"', html)
+        self.assertNotIn("<select", html.split('id="chargeSearch"')[0].split("Charges (bank cost)")[-1])   # no big dropdown
+
+    # --- charges: remarks + edit ---
+    def test_edit_a_charge_and_its_remarks(self):
+        from lc.models import LCCharge
+        self.charge("SWIFT CHARGE", "1500", note="first")
+        c = LCCharge.objects.get()
+        self.assertContains(self.client.get(reverse("lc_detail", args=[self.lc.pk])), "first")
+        r = self.client.post(reverse("lc_charge_edit", args=[self.lc.pk, c.pk]), {
+            "charge_type": self.ct("STAMP CHARGE").pk, "amount": "700", "date": "2026-11-09", "note": "corrected"}, follow=True)
+        self.assertContains(r, "updated")
+        c.refresh_from_db()
+        self.assertEqual((c.charge_type.name, c.amount, c.note), ("STAMP CHARGE", D("700"), "corrected"))
+        self.assertEqual(self.client.post(reverse("lc_charge_edit", args=[self.lc.pk, c.pk]), {
+            "charge_type": c.charge_type.pk, "amount": "0", "date": "2026-11-09"}).status_code, 200)
+        c.refresh_from_db()
+        self.assertEqual(c.amount, D("700"))
+
+    # --- products on the L/C and closing into stock ---
+    def test_product_rules(self):
+        from lc.models import LCItem
+        for qty in ("0", "-3", "12.5", ""):
+            self.item("Art Paper", qty)
+        self.item("Art Paper", "10", cost="-1")
+        self.item("", "10")
+        self.assertEqual(LCItem.objects.count(), 0)
+        self.assertContains(self.item("Art Paper", "10"), "Art Paper added")
+
+    def test_nothing_reaches_stock_or_the_sales_page_until_the_lc_is_closed(self):
+        self.item("Art Paper", "100")
+        self.assertIsNone(self.stock_of("Art Paper"))
+        self.assertNotContains(self.client.get(reverse("create_sale")), "Art Paper")
+
+    def test_closing_puts_goods_in_stock_at_the_lc_cost_and_sell_equals_cost_by_default(self):
+        from inventory.models import StockMovement
+        self.charge("SWIFT CHARGE", "1500")
+        self.charge("CUSTOM DUTY", "500")
+        self.item("Art Paper", "100")
+        self.assertContains(self.client.get(reverse("lc_detail", args=[self.lc.pk])), "1,225.00")      # (120,500 + 2,000) / 100
+        r = self.close()
+        self.assertContains(r, "closed")
+        b = self.stock_of("Art Paper")
+        self.assertEqual((b.stock, b.cost_price, b.sell_price, b.is_active), (100, D("1225.00"), D("1225.00"), True))
+        mv = b.movements.get()
+        self.assertEqual((mv.change, mv.reason, mv.reference), (100, StockMovement.PURCHASE, f"L/C {self.lc.display_id} closed"))
+        self.lc.refresh_from_db()
+        self.assertEqual((self.lc.status, self.lc.closed_by), ("closed", self.owner))
+        self.assertContains(self.client.get(reverse("create_sale")), "Art Paper")                       # now sellable
+
+    def test_typed_prices_win_over_the_defaults(self):
+        self.item("Art Paper", "50", cost="900", sell="1500")
+        self.close()
+        b = self.stock_of("Art Paper")
+        self.assertEqual((b.cost_price, b.sell_price), (D("900.00"), D("1500.00")))
+
+    def test_existing_product_gets_the_stock_added_at_an_average_cost(self):
+        self.book.refresh_from_db()
+        old_stock = self.book.stock                                   # 2000 at cost 100
+        self.item(self.book.title, "500", cost="200", sell="300")
+        self.close()
+        self.book.refresh_from_db()
+        self.assertEqual((self.book.stock, self.book.sell_price), (old_stock + 500, D("300.00")))
+        self.assertEqual(self.book.cost_price, ((old_stock * D("100") + 500 * D("200")) / (old_stock + 500)).quantize(D("0.01")))
+
+    def test_closing_twice_or_with_no_products(self):
+        self.assertContains(self.close(), "It had no products")
+        self.assertContains(self.close(), "already closed")
+
+    def test_a_closed_lc_is_locked(self):
+        from lc.models import LCCharge, LCItem, LetterOfCredit
+        self.item("Art Paper", "10")
+        self.charge("SWIFT CHARGE", "100")
+        c, i = LCCharge.objects.get(), LCItem.objects.get()
+        self.close()
+        self.assertContains(self.charge("CUSTOM DUTY", "50"), "is closed")
+        self.assertContains(self.item("Pens", "5"), "is closed")
+        for name, args in (("lc_charge_edit", [self.lc.pk, c.pk]), ("lc_item_edit", [self.lc.pk, i.pk])):
+            self.assertRedirects(self.client.get(reverse(name, args=args)), reverse("lc_detail", args=[self.lc.pk]), fetch_redirect_response=False)
+        self.client.post(reverse("lc_charge_delete", args=[self.lc.pk, c.pk]))
+        self.client.post(reverse("lc_item_delete", args=[self.lc.pk, i.pk]))
+        self.assertEqual((LCCharge.objects.count(), LCItem.objects.count()), (1, 1))
+        self.assertContains(self.client.post(reverse("lc_delete", args=[self.lc.pk]), follow=True), "Reopen it first")
+        self.assertTrue(LetterOfCredit.objects.filter(pk=self.lc.pk).exists())
+        r = self.client.post(reverse("lc_edit", args=[self.lc.pk]), {
+            "lc_type": "IMPORT", "lc_no": "LC-77", "lc_date": "2026-11-05", "lc_usd": "9999", "exchange_rate": "1", "lc_bdt": "5", "remarks": "final note"})
+        self.lc.refresh_from_db()
+        self.assertEqual((self.lc.lc_usd, self.lc.lc_bdt, self.lc.remarks), (D("1000"), D("120500"), "final note"))   # money is frozen
+
+    def test_reopen_takes_the_goods_back_out_unless_they_were_sold(self):
+        self.item("Art Paper", "100", cost="50", sell="80")
+        self.close()
+        b = self.stock_of("Art Paper")
+        self.bill(self.rahim, [(b, 30, D("80"))], paid=0)
+        self.assertContains(self.client.post(reverse("lc_reopen", args=[self.lc.pk]), follow=True), "already sold")
+        self.lc.refresh_from_db()
+        self.assertEqual(self.lc.status, "closed")
+        from inventory.models import Book
+        Book.objects.filter(pk=b.pk).update(stock=100)               # pretend the sale never happened
+        self.assertContains(self.client.post(reverse("lc_reopen", args=[self.lc.pk]), follow=True), "reopened")
+        b.refresh_from_db()
+        self.lc.refresh_from_db()
+        self.assertEqual((b.stock, self.lc.status, self.lc.closed_at), (0, "active", None))
+        self.assertContains(self.item("Pens", "1"), "Pens added")      # editable again
+
+    def test_items_and_charges_cannot_cross_companies(self):
+        from lc.models import LCItem
+        self.item("Art Paper", "10")
+        i = LCItem.objects.get()
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        for name, args, method in (("lc_item_add", [self.lc.pk], "post"), ("lc_item_edit", [self.lc.pk, i.pk], "get"),
+                                   ("lc_item_delete", [self.lc.pk, i.pk], "post"), ("lc_close", [self.lc.pk], "post"),
+                                   ("lc_reopen", [self.lc.pk], "post"), ("lc_ledger", [self.lc.pk], "get")):
+            self.assertEqual(getattr(self.client, method)(reverse(name, args=args)).status_code, 404, name)
+
+    def test_employees_cannot_close_or_see_the_ledger(self):
+        self.client.force_login(self.emp)
+        self.client.post(reverse("lc_close", args=[self.lc.pk]))
+        self.assertEqual(self.client.get(reverse("lc_ledger", args=[self.lc.pk])).status_code, 302)
+        self.lc.refresh_from_db()
+        self.assertEqual(self.lc.status, "active")
+
+    # --- ledger + report ---
+    def test_ledger_groups_the_costs_by_date_with_sub_totals_and_a_running_total(self):
+        self.charge("SWIFT CHARGE", "2800", "2026-11-06", "a")
+        self.charge("STAMP CHARGE", "500", "2026-11-06", "b")
+        self.charge("CUSTOM DUTY", "302000", "2026-11-10", "c")
+        self.item("Art Paper", "100")
+        html = self.client.get(reverse("lc_ledger", args=[self.lc.pk])).content.decode()
+        for want in ("Costing, date wise", "At a glance", "Sub total", "3,300.00", "3,02,000.00", "3,05,300.00", "At a glance",
+                     "Art Paper", "Total cost", "1,25,800.00" if False else "4,25,800.00", "Print / save as PDF"):
+            self.assertIn(want, html)
+        self.assertEqual(html.count('class="sub"'), 2)
+
+    def test_report_has_costs_by_date_and_the_csv_has_remarks(self):
+        self.charge("SWIFT CHARGE", "1000", "2026-11-06")
+        self.charge("SWIFT CHARGE", "500", "2026-11-08")
+        html = self.client.get(reverse("lc_report") + "?period=all").content.decode()
+        self.assertIn("Costs date wise", html)
+        self.assertIn("1,500.00", html)
+        text = self.client.get(reverse("lc_report") + "?period=all&format=csv").content.decode("utf-8-sig")
+        self.assertIn("Bank cost (charges)", text)
+        self.assertIn("docs pending", text)
