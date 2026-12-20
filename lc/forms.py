@@ -26,7 +26,7 @@ class LCForm(forms.ModelForm):
             self.fields[name].required = False
         for name in ("pi_date", "mc_date", "lc_date"):
             self.fields[name].input_formats = ["%Y-%m-%d", "%d/%m/%Y"]
-        self.fields["lc_type"].widget.attrs.update({"autocomplete": "off", "placeholder": "Start typing, e.g. IMPORT"})
+        self.fields["lc_type"].widget.attrs.update({"autocomplete": "off", "placeholder": "Click for the types"})
         if self.instance.pk and self.instance.is_closed:      # the cost is final once the goods are in stock
             for name in ("lc_usd", "exchange_rate", "lc_bdt"):
                 self.fields[name].disabled = True
@@ -111,7 +111,8 @@ class ItemForm(forms.ModelForm):
     class Meta:
         model = LCItem
         fields = ["product_name", "quantity", "cost_price", "sell_price"]
-        widgets = {"quantity": forms.NumberInput(attrs={"min": "1", "step": "1"}),
+        widgets = {"product_name": forms.TextInput(attrs={"autocomplete": "off", "placeholder": "Click for the products"}),
+                   "quantity": forms.NumberInput(attrs={"min": "1", "step": "1"}),
                    "cost_price": forms.NumberInput(attrs={"min": "0", "step": "0.01"}),
                    "sell_price": forms.NumberInput(attrs={"min": "0", "step": "0.01"})}
 
