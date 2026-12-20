@@ -1725,3 +1725,20 @@ class LCReportAtAGlance(Base):
         for want in ("Acme Ltd", "LC-9", "Sonali", "1,000.00", "1,20,000.00", "docs pending"):
             self.assertIn(want, table)
         self.assertIn(reverse("lc_ledger", args=[LetterOfCredit.objects.get().pk]), table)
+
+
+class ListsShowWithoutTyping(Base):
+    def test_type_and_product_boxes_say_click_and_carry_their_whole_list(self):
+        from lc.models import LetterOfCredit
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("lc_add")).content.decode()
+        self.assertIn('placeholder="Click for the types"', html)
+        self.assertIn("Click to pick one, or type your own.", html)
+        names = html.split('id="type-names">')[1].split("</script>")[0]
+        for t in ("IMPORT", "EXPORT"):
+            self.assertIn(t, names)
+        lc = LetterOfCredit.objects.create(company=self.co, number=1, lc_no="L1")
+        html = self.client.get(reverse("lc_detail", args=[lc.pk])).content.decode()
+        self.assertIn('placeholder="Click for the products"', html)
+        self.assertIn('placeholder="Click for the charges"', html)
+        self.assertIn(self.book.title, html.split('id="product-names">')[1].split("</script>")[0])

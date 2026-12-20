@@ -5,7 +5,7 @@
 <form method="post" class="card" id="lcForm" novalidate>{% csrf_token %}
   {{ form.non_field_errors }}
   <div class="lcgrid">
-    <div class="field"><label for="{{ form.lc_type.id_for_label }}">L/C type</label>{{ form.lc_type }}{{ form.lc_type.errors }}<span class="help">Type to see suggestions, or write your own.</span></div>
+    <div class="field"><label for="{{ form.lc_type.id_for_label }}">L/C type</label>{{ form.lc_type }}{{ form.lc_type.errors }}<span class="help">Click to pick one, or type your own.</span></div>
     <div class="field"><label>L/C ID</label><input type="text" value="{{ lc_id }}" readonly tabindex="-1" style="background:#eef1f0"></div>
 
     <div class="field"><label for="{{ form.lc_no.id_for_label }}">L/C no</label>{{ form.lc_no }}{{ form.lc_no.errors }}</div>

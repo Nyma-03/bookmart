@@ -14,12 +14,12 @@
     ul.className = 'results hidden'; ul.setAttribute('role', 'listbox');
     wrap.appendChild(ul);
     function hide() { ul.classList.add('hidden'); }
-    function render() {
-      var raw = input.value.trim(), q = raw.toLowerCase();
+    function render(everything) {
+      var raw = input.value.trim(), q = everything === true ? '' : raw.toLowerCase();   // clicking always lists the lot
       if (!raw && !showAll) { ul.innerHTML = ''; hide(); return; }
       var hits = items().filter(function (it) { return it.label.toLowerCase().indexOf(q) > -1; });
       if (!showAll) hits = hits.slice(0, 8);
-      var exact = hits.some(function (it) { return it.label.toLowerCase() === q; });
+      var exact = items().some(function (it) { return it.label.toLowerCase() === raw.toLowerCase(); });
       ul.innerHTML = '';
       hits.forEach(function (it, i) {
         var li = document.createElement('li');
@@ -35,8 +35,12 @@
       }
       ul.classList.toggle('hidden', !ul.children.length);
     }
-    input.addEventListener('input', render);
-    if (showAll) { input.addEventListener('focus', render); input.addEventListener('click', render); }
+    input.addEventListener('input', function () { render(); });
+    if (showAll) {
+      input.classList.add('pick-all');
+      input.addEventListener('focus', function () { render(true); });
+      input.addEventListener('click', function () { render(true); });
+    }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') hide();
       if (e.key === 'Enter' && !ul.classList.contains('hidden')) {
@@ -50,14 +54,14 @@
   var type = document.getElementById('id_lc_type');
   if (type) {
     var types = data('type-names').map(function (t) { return { label: t }; });
-    typeahead(type, function () { return types; }, function (it) { type.value = it.label; });
+    typeahead(type, function () { return types; }, function (it) { type.value = it.label; }, null, true);
   }
 
   /* Product name: suggestions from the products already in stock; a new name is fine too (it is created on closing) */
   var product = document.getElementById('id_product_name');
   if (product) {
     var products = data('product-names').map(function (t) { return { label: t }; });
-    typeahead(product, function () { return products; }, function (it) { product.value = it.label; });
+    typeahead(product, function () { return products; }, function (it) { product.value = it.label; }, null, true);
   }
 
   /* Charge on an L/C: pick from the list of charge names, or add a new name on the spot */
