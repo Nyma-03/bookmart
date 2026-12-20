@@ -1,0 +1,34 @@
+{% load money %}
+{# Party ledger sheet. Needs: party, party_kind, party_id, ledger, period, company #}
+<div class="page-head no-print"><div><h1>{{ title }}</h1><p>Every {% if party_kind == 'Client' %}sale and payment{% else %}purchase and payment{% endif %} of {{ party.name }}. Print it or choose "Save as PDF" in the print window.</p></div>
+  <div class="row"><button class="btn" onclick="window.print()">Print / save as PDF</button><a class="btn ghost" href="{{ back_url }}">Back</a></div></div>
+{% include 'partials/period_filter.html' %}
+
+<div class="sheet card">
+  <div style="text-align:center;margin-bottom:.9rem"><div style="font-size:1.3rem;font-weight:700">{{ company.name }}</div>
+    {% if company.address %}<div>{{ company.address }}</div>{% endif %}{% if company.phone %}<div>{{ company.phone }}</div>{% endif %}
+    <div style="font-weight:700;margin-top:.45rem;letter-spacing:.02em">PARTY LEDGER FROM {% if period.start %}{{ period.start|date:"d/m/Y" }}{% elif ledger.first_date %}{{ ledger.first_date|date:"d/m/Y" }}{% else %}THE START{% endif %} TO {% if period.end %}{{ period.end|date:"d/m/Y" }}{% else %}{% now "d/m/Y" %}{% endif %}</div></div>
+
+  <div class="facts2" style="margin-bottom:1rem">
+    <div><span class="k">{{ party_kind }} ID</span>{{ party_id }}</div>
+    <div><span class="k">Name</span><b>{{ party.name }}</b></div>
+    <div><span class="k">Mobile / phone</span>{{ party.phone|default:"-" }}</div>
+    <div><span class="k">Address</span>{{ party.address|default:"-" }}</div>
+  </div>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th style="width:96px">Date</th><th>Particular</th><th>Invoice</th><th class="r">Purchased</th><th class="r">Deposit</th><th class="r">Balance</th></tr></thead>
+    <tbody>
+      {% if ledger.has_opening_row %}<tr class="sub"><td></td><td colspan="4">B/F Balance</td><td class="r">{{ ledger.opening|money }}</td></tr>{% endif %}
+      {% for r in ledger.rows %}<tr><td class="nowrap">{{ r.date|date:"d/m/Y" }}</td><td>{{ r.text }}</td>
+        <td class="nowrap">{% if r.link %}<a href="{% url r.link.0 r.link.1 %}">{{ r.ref }}</a>{% else %}{{ r.ref }}{% endif %}</td>
+        <td class="r">{% if r.debit %}{{ r.debit|money }}{% else %}-{% endif %}</td><td class="r">{% if r.credit %}{{ r.credit|money }}{% else %}-{% endif %}</td>
+        <td class="r"><b>{{ r.balance|money }}</b></td></tr>
+      {% empty %}<tr><td colspan="6" class="empty">Nothing recorded in this period.</td></tr>{% endfor %}
+    </tbody>
+    <tfoot><tr class="grand"><td></td><td colspan="2">Total</td><td class="r">{{ ledger.debit_total|money }}</td><td class="r">{{ ledger.credit_total|money }}</td><td class="r">{{ ledger.closing|money }}</td></tr></tfoot>
+  </table></div>
+  <p class="muted" style="margin:.6rem 0 0;font-size:.85rem">Balance: a positive figure is what {% if party_kind == 'Client' %}this client owes the shop{% else %}the shop owes this supplier{% endif %}; a negative figure is money paid in advance.</p>
+
+  <div style="margin-top:3.2rem;width:220px;border-top:1px solid #000;padding-top:.25rem">Authorized</div>
+</div>

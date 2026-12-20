@@ -1335,11 +1335,15 @@ class LetterOfCreditStockAndLedger(Base):
         dup = self.client.post(reverse("charge_type_quick_add"), json.dumps({"name": "demurrage fee"}), content_type="application/json").json()
         self.assertFalse(dup["ok"])
 
-    def test_charge_picker_hides_its_list_until_typing(self):
+    def test_charge_box_is_labelled_add_charges_and_opens_the_whole_list(self):
         html = self.client.get(reverse("lc_detail", args=[self.lc.pk])).content.decode()
-        self.assertIn('id="chargeSearch"', html)
+        self.assertIn('>Add Charges</label>', html)
+        self.assertIn('placeholder="Click for the charges"', html)
+        self.assertIn('class="pick-all"', html)
         self.assertIn('id="charge-names"', html)
-        self.assertNotIn("<select", html.split('id="chargeSearch"')[0].split("Charges (bank cost)")[-1])   # no big dropdown
+        names = html.split('id="charge-names">')[1].split("</script>")[0]
+        for n in ("MARGIN ON L/C", "SWIFT CHARGE", "CUSTOM DUTY", "OTHERS COST"):
+            self.assertIn(n, names)                                       # every charge is there to pick from
 
     # --- charges: remarks + edit ---
     def test_edit_a_charge_and_its_remarks(self):
@@ -1541,3 +1545,183 @@ class MenuIcons(Base):
         tiles = html.split('id="tiles"')[1].split("</div>\n\n")[0]
         self.assertEqual(tiles.count('<div class="k"><svg class="ic"'), 9)
         self.assertIn("New bill", html)
+
+
+class PartyLedgers(Base):
+    def ledger(self, client, qs="", user=None):
+        self.client.force_login(user or self.owner)
+        return self.client.get(reverse("client_ledger", args=[client.pk]) + qs)
+
+    def test_client_ledger_rows_and_closing_balance_match_what_is_owed(self):
+        inv = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=300)             # 1,000 billed, 300 paid
+        receive_payment(self.rahim, D("200"), timezone.localdate(), "cash", "later", self.owner)
+        r = self.ledger(self.rahim)
+        led = r.context["ledger"]
+        self.assertEqual([(x["debit"], x["credit"]) for x in led["rows"]], [(D("1000"), D("0")), (D("0"), D("300")), (D("0"), D("200"))])
+        self.assertEqual([x["balance"] for x in led["rows"]], [D("1000"), D("700"), D("500")])
+        self.assertEqual((led["debit_total"], led["credit_total"], led["closing"]), (D("1000"), D("500"), D("500")))
+        self.assertEqual(led["closing"], client_balance(self.rahim))
+        self.assertEqual(led["rows"][0]["ref"], inv.number)
+        self.assertIn("Credit sale", led["rows"][0]["text"])
+
+    def test_page_has_the_bank_statement_layout_and_your_columns(self):
+        self.bill(self.rahim, [(self.book, 2, D("100"))], paid=0)
+        self.rahim.phone, self.rahim.address = "01712345678", "Kotwali, Chattogram"
+        self.rahim.save()
+        html = self.ledger(self.rahim).content.decode()
+        heads = [h for h in __import__("re").findall(r"<th[^>]*>(.*?)</th>", html.split("<thead>")[1].split("</thead>")[0])]
+        self.assertEqual(heads, ["Date", "Particular", "Invoice", "Purchased", "Deposit", "Balance"])
+        for want in ("PARTY LEDGER FROM", "Alpha", "Alpha Rahim", "01712345678", "Kotwali, Chattogram", "Total", "Authorized", "Print / save as PDF"):
+            self.assertIn(want, html)
+
+    def test_period_shows_the_balance_brought_forward(self):
+        old = self.bill(self.rahim, [(self.book, 10, D("100"))], paid=0)
+        Invoice.objects.filter(pk=old.pk).update(date=timezone.localdate() - __import__("datetime").timedelta(days=40))
+        self.bill(self.rahim, [(self.book, 1, D("100"))], paid=0)
+        r = self.ledger(self.rahim, "?period=7")
+        led = r.context["ledger"]
+        self.assertEqual((led["opening"], len(led["rows"]), led["closing"]), (D("1000"), 1, D("1100")))
+        self.assertContains(r, "B/F Balance")
+        self.assertNotContains(self.ledger(self.rahim), "B/F Balance")
+
+    def test_invoice_comes_before_its_payment_on_the_same_day(self):
+        self.bill(self.rahim, [(self.book, 1, D("100"))], ptype="cash", paid=100)
+        rows = self.ledger(self.rahim).context["ledger"]["rows"]
+        self.assertEqual([bool(r["debit"]) for r in rows], [True, False])
+        self.assertEqual(rows[-1]["balance"], D("0"))
+
+    def test_edited_deleted_and_refunded_bills_still_add_up(self):
+        from sales.services import cancel_invoice, edit_confirmed_invoice
+        a = self.bill(self.rahim, [(self.book, 10, D("100"))], ptype="cash", paid=1000)
+        edit_confirmed_invoice(a, a.date, [(self.book, 8, D("100"))], D("0"), "", self.owner)       # refund of 200
+        b = self.bill(self.rahim, [(self.book, 5, D("100"))], paid=100)
+        cancel_invoice(b, self.owner)
+        led = self.ledger(self.rahim).context["ledger"]
+        self.assertEqual(led["closing"], client_balance(self.rahim))
+        self.assertTrue(any("Refund given" in r["text"] for r in led["rows"]))
+
+    def test_who_can_open_a_client_ledger(self):
+        self.assertEqual(self.ledger(self.rahim, user=self.emp).status_code, 200)
+        self.assertEqual(self.ledger(self.rahim, user=make_user("a_buyer", self.co, Profile.BUYER)).status_code, 302)
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.assertEqual(self.ledger(self.rahim, user=b_owner).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("client_ledger", args=[self.rahim.pk])).status_code, 302)
+
+    def test_ledger_buttons_are_on_receivable_clients_and_the_client_page(self):
+        self.bill(self.rahim, [(self.book, 1, D("100"))], paid=0)
+        self.client.force_login(self.owner)
+        url = reverse("client_ledger", args=[self.rahim.pk])
+        for name, args in (("receivable", []), ("client_list", []), ("client_detail", [self.rahim.pk])):
+            self.assertContains(self.client.get(reverse(name, args=args)), url, msg_prefix=name)
+
+    def test_supplier_ledger_matches_the_amount_owed(self):
+        p = Purchase.objects.create(company=self.co, supplier=self.sup)
+        replace_p(p, [(self.book, 10, D("100"))])
+        p = confirm_purchase(p, D("300"), "cash", self.owner)
+        pay_supplier(self.sup, D("200"), timezone.localdate(), "bank", "part", self.owner)
+        self.client.force_login(self.owner)
+        r = self.client.get(reverse("supplier_ledger", args=[self.sup.pk]))
+        led = r.context["ledger"]
+        self.assertEqual([x["balance"] for x in led["rows"]], [D("1000"), D("700"), D("500")])
+        self.assertEqual(led["closing"], supplier_balance(self.sup))
+        self.assertContains(r, "Purchase:")
+        self.assertContains(r, "Payment made (Bank)")
+        self.assertContains(r, "Authorized")
+
+    def test_supplier_ledger_permissions_and_links(self):
+        url = reverse("supplier_ledger", args=[self.sup.pk])
+        self.client.force_login(self.emp)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.force_login(make_user("a_buyer", self.co, Profile.BUYER))
+        self.assertEqual(self.client.get(url).status_code, 302)
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        p = Purchase.objects.create(company=self.co, supplier=self.sup)
+        replace_p(p, [(self.book, 1, D("100"))])
+        confirm_purchase(p, D("0"), "cash", self.owner)
+        self.client.force_login(self.owner)
+        for name, args in (("payable", []), ("supplier_list", []), ("supplier_detail", [self.sup.pk])):
+            self.assertContains(self.client.get(reverse(name, args=args)), url, msg_prefix=name)
+
+
+class StockDelete(Base):
+    def delete(self, book, user=None):
+        self.client.force_login(user or self.owner)
+        return self.client.post(reverse("delete_book", args=[book.pk]), follow=True)
+
+    def fresh(self, stock=5):
+        b = Book.objects.create(company=self.co, title="Scratch pad", cost_price=D("1"), sell_price=D("2"), stock=0)
+        if stock:
+            change_stock(b.pk, stock, StockMovement.OPENING, "Opening stock", self.owner)
+        return b
+
+    def test_buttons_show_beside_more(self):
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("stock_list")).content.decode()
+        self.assertIn(">Delete</button>", html)
+        self.assertIn(f'form="del-{self.book.pk}"', html)
+        self.assertIn(f'id="del-{self.book.pk}"', html)
+
+    def test_an_unused_product_is_deleted_with_its_stock_history(self):
+        b = self.fresh()
+        r = self.delete(b)
+        self.assertContains(r, "deleted")
+        self.assertFalse(Book.objects.filter(pk=b.pk).exists())
+        self.assertFalse(StockMovement.objects.filter(book_id=b.pk).exists())
+
+    def test_products_used_on_bills_or_purchases_are_kept(self):
+        self.bill(self.rahim, [(self.book, 1, D("100"))], paid=0)
+        self.assertContains(self.delete(self.book), "can&#x27;t be deleted")
+        self.assertTrue(Book.objects.filter(pk=self.book.pk).exists())
+        b = self.fresh(0)
+        p = Purchase.objects.create(company=self.co, supplier=self.sup)
+        replace_p(p, [(b, 3, D("10"))])
+        confirm_purchase(p, D("0"), "cash", self.owner)
+        self.assertContains(self.delete(b), "can&#x27;t be deleted")
+        self.assertTrue(Book.objects.filter(pk=b.pk).exists())
+
+    def test_products_brought_in_by_a_closed_lc_are_kept(self):
+        from lc.models import LCItem, LetterOfCredit
+        from lc.services import close_lc
+        lc = LetterOfCredit.objects.create(company=self.co, number=1, lc_no="L1")
+        LCItem.objects.create(lc=lc, product_name="Imported paper", quantity=10)
+        close_lc(lc, self.owner)
+        b = Book.objects.get(company=self.co, title="Imported paper")
+        self.assertContains(self.delete(b), "can&#x27;t be deleted")
+        self.assertTrue(Book.objects.filter(pk=b.pk).exists())
+
+    def test_staff_can_delete_but_buyers_and_other_companies_cannot(self):
+        b = self.fresh()
+        self.client.force_login(make_user("a_buyer", self.co, Profile.BUYER))
+        self.client.post(reverse("delete_book", args=[b.pk]))
+        self.assertTrue(Book.objects.filter(pk=b.pk).exists())
+        _, b_owner, *_ = World().build("Beta", "b_")
+        self.client.force_login(b_owner)
+        self.assertEqual(self.client.post(reverse("delete_book", args=[b.pk])).status_code, 404)
+        self.assertTrue(Book.objects.filter(pk=b.pk).exists())
+        self.assertContains(self.delete(b, user=self.emp), "deleted")
+        self.assertFalse(Book.objects.filter(pk=b.pk).exists())
+
+    def test_delete_needs_a_post(self):
+        b = self.fresh()
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("delete_book", args=[b.pk])).status_code, 405)
+        self.assertTrue(Book.objects.filter(pk=b.pk).exists())
+
+
+class LCReportAtAGlance(Base):
+    def test_table_has_exactly_the_requested_columns_with_beneficiary(self):
+        import re
+        from lc.models import LetterOfCredit
+        LetterOfCredit.objects.create(company=self.co, number=1, lc_no="LC-9", bank_name="Sonali", beneficiary="Acme Ltd",
+                                      lc_usd=D("1000"), lc_bdt=D("120000"), remarks="docs pending")
+        self.client.force_login(self.owner)
+        html = self.client.get(reverse("lc_report") + "?period=all").content.decode()
+        table = html.split("L/Cs at a glance")[1].split("</table>")[0]
+        heads = re.findall(r"<th(?:\s[^>]*)?>(.*?)</th>", table.split("</thead>")[0])
+        self.assertEqual(heads, ["ID", "Beneficiary", "L/C", "Date", "Bank", "USD", "Total cost", "Status and remark", "Ledger"])
+        for want in ("Acme Ltd", "LC-9", "Sonali", "1,000.00", "1,20,000.00", "docs pending"):
+            self.assertIn(want, table)
+        self.assertIn(reverse("lc_ledger", args=[LetterOfCredit.objects.get().pk]), table)

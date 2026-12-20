@@ -1,0 +1,3 @@
+{% extends 'base.html' %}
+{% block title %}Ledger - {{ client.name }}{% endblock %}
+{% block content %}{% url 'client_detail' client.pk as back %}{% include 'partials/party_ledger.html' with party=client party_kind='Client' party_id=client.pk title='Party ledger' back_url=back %}{% endblock %}

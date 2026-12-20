@@ -16,7 +16,7 @@
     <div><span class="k">Bank</span>{{ lc.bank_name|default:"-" }}</div>
     <div><span class="k">PI no / date</span>{{ lc.pi_no|default:"-" }}{% if lc.pi_date %} / {{ lc.pi_date|date:"d M Y" }}{% endif %}</div>
     <div><span class="k">Beneficiary</span>{{ lc.beneficiary|default:"-" }}</div>
-    <div><span class="k">L/C value (USD)</span>{{ lc.lc_usd|floatformat:2 }}</div>
+    <div><span class="k">L/C value (USD)</span>{{ lc.lc_usd|floatformat:"2g" }}</div>
     <div><span class="k">Exchange rate</span>{{ lc.exchange_rate|floatformat:4 }}</div>
     <div><span class="k">Equivalent BDT</span>{{ lc.lc_bdt|money }}</div>
     <div style="grid-column:1/-1"><span class="k">Status</span><b>{{ lc.get_status_display }}</b>{% if lc.is_closed and lc.closed_at %} on {{ lc.closed_at|date:"d M Y" }}{% endif %}{% if lc.remarks %} - <span class="remark" style="color:inherit">{{ lc.remarks }}</span>{% endif %}</div>
@@ -41,7 +41,7 @@
   <h2>Summary</h2>
   <div class="tablewrap"><table><tbody>
     <tr><td>Bank cost (all charges)</td><td class="r">{{ total_charges|money }}</td></tr>
-    <tr><td>L/C value: USD {{ lc.lc_usd|floatformat:2 }} at {{ lc.exchange_rate|floatformat:2 }}</td><td class="r">{{ lc.lc_bdt|money }}</td></tr>
+    <tr><td>L/C value: USD {{ lc.lc_usd|floatformat:"2g" }} at {{ lc.exchange_rate|floatformat:2 }}</td><td class="r">{{ lc.lc_bdt|money }}</td></tr>
     <tr class="grand"><td>Total cost{% if lc.is_closed %} (final){% endif %}</td><td class="r">{{ total_cost|money }}</td></tr>
     {% if total_qty %}<tr><td>Cost of one unit ({{ total_qty }} in all)</td><td class="r">{{ lc.default_unit_cost|money }}</td></tr>{% endif %}</tbody></table></div>
 </div>

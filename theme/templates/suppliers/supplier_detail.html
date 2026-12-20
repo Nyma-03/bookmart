@@ -2,7 +2,7 @@
 {% block title %}{{ supplier.name }}{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>{{ supplier.name }}</h1><p>{{ supplier.phone|default:"No phone" }}{% if supplier.address %} - {{ supplier.address }}{% endif %}</p></div>
-  <div class="row"><a class="btn" href="{% url 'purchase_create' %}?supplier={{ supplier.pk }}">New purchase</a><a class="btn dark" href="{% url 'supplier_pay' supplier.pk %}">Make payment</a><a class="btn ghost" href="{% url 'supplier_edit' supplier.pk %}">Edit</a></div></div>
+  <div class="row"><a class="btn" href="{% url 'purchase_create' %}?supplier={{ supplier.pk }}">New purchase</a><a class="btn ghost" href="{% url 'supplier_ledger' supplier.pk %}">Ledger</a><a class="btn dark" href="{% url 'supplier_pay' supplier.pk %}">Make payment</a><a class="btn ghost" href="{% url 'supplier_edit' supplier.pk %}">Edit</a></div></div>
 <div class="tiles mb">
   <div class="tile due"><div class="k">We owe now (all time)</div><div class="v">{{ balance|money }}</div></div>
   <div class="tile"><div class="k">Purchased in this period</div><div class="v">{{ total|money }}</div></div>

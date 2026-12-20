@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import admin_only, staff_required
 from accounts.models import Profile
 from bookmart.lines import dec
+from dashboard.ledger import client_ledger as build_client_ledger
 from dashboard.utils import Period
 from sales.models import Invoice, Payment
 from sales.services import client_balance, client_period_summary, receive_payment
@@ -164,3 +165,12 @@ def client_login(request, pk):
     messages.success(request, f"Portal login ready - username: {user.username}   password: {password}   "
                               f"(copy it now, it will not be shown again).")
     return redirect("client_detail", pk=pk)
+
+
+@staff_required
+def client_ledger(request, pk):
+    """Everything this client bought and paid, date by date (print it or save it as a PDF)."""
+    client = get_object_or_404(Client, pk=pk, company=request.company)
+    period = Period(request, default="all")
+    return render(request, "clients/ledger.html", {
+        "client": client, "period": period, "ledger": build_client_ledger(client, period.start, period.end)})

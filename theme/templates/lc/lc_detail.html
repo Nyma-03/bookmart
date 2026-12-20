@@ -24,7 +24,7 @@
     <div><span class="muted">Beneficiary details</span><br>{{ lc.beneficiary_details|default:"-" }}</div>
     <div><span class="muted">MC name</span><br>{{ lc.mc_name|default:"-" }}</div>
     <div><span class="muted">MC no / date</span><br>{{ lc.mc_no|default:"-" }}{% if lc.mc_date %} - {{ lc.mc_date|date:"d M Y" }}{% endif %}</div>
-    <div><span class="muted">L/C USD x rate</span><br>{{ lc.lc_usd|floatformat:2 }} x {{ lc.exchange_rate|floatformat:4 }}</div>
+    <div><span class="muted">L/C USD x rate</span><br>{{ lc.lc_usd|floatformat:"2g" }} x {{ lc.exchange_rate|floatformat:4 }}</div>
   </div>
   {% if lc.remarks %}<p style="margin:.8rem 0 0"><span class="muted">Remarks</span><br>{{ lc.remarks }}</p>{% endif %}</div>
 
@@ -61,8 +61,8 @@
   <form method="post" action="{% url 'lc_charge_add' lc.pk %}" class="no-print" style="padding:1rem;border-top:1px solid var(--line)">{% csrf_token %}
     {{ form.non_field_errors }}
     <div class="filters" style="margin:0">
-      <div style="min-width:260px"><label for="chargeSearch">Charge</label>
-        <input type="text" id="chargeSearch" autocomplete="off" placeholder="Start typing a charge name" data-url="{% url 'charge_type_quick_add' %}">
+      <div style="min-width:260px"><label for="chargeSearch">Add Charges</label>
+        <input type="text" id="chargeSearch" class="pick-all" autocomplete="off" placeholder="Click for the charges" data-url="{% url 'charge_type_quick_add' %}">
         <input type="hidden" name="charge_type" id="chargeId" value="{{ form.charge_type.value|default:'' }}">{{ form.charge_type.errors }}
         <p class="quick-err hidden" id="chargeErr" role="alert"></p></div>
       <div><label for="{{ form.amount.id_for_label }}">Amount (tk)</label>{{ form.amount }}{{ form.amount.errors }}</div>

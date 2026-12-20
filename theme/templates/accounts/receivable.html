@@ -10,7 +10,7 @@
     <tr><td><a href="{% url 'client_detail' r.client.pk %}">{{ r.client.name }}</a></td><td class="r">{{ r.invoices }}</td>
       <td class="r">{{ r.billed|money }}</td><td class="r">{{ r.paid|money }}</td><td class="r neg">{{ r.due|money }}</td>
       <td class="r muted">{{ r.days }} day{{ r.days|pluralize }}</td>
-      <td class="right"><a class="btn sm" href="{% url 'client_receive' r.client.pk %}">Receive payment</a></td></tr>
+      <td class="right nowrap"><a class="btn sm ghost" href="{% url 'client_ledger' r.client.pk %}">Ledger</a> <a class="btn sm" href="{% url 'client_receive' r.client.pk %}">Receive payment</a></td></tr>
   {% empty %}<tr><td colspan="7" class="empty">Nobody owes anything right now.</td></tr>{% endfor %}</tbody>
 </table></div></div>
 <div class="card flush mt"><div class="card-head"><h2>Unpaid bills</h2></div><div class="tablewrap"><table>

@@ -13,6 +13,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from accounts.decorators import staff_required
+from dashboard.ledger import supplier_ledger as build_supplier_ledger
+from dashboard.utils import Period
 from bookmart.lines import dec, parse_lines, js
 from dashboard.utils import Period
 from inventory.models import Book
@@ -288,3 +290,12 @@ def supplier_quick_add(request):
     supplier.save()
     return JsonResponse({"ok": True, "supplier": {"id": supplier.pk, "name": supplier.name,
                                                   "phone": supplier.phone, "email": supplier.email}})
+
+
+@staff_required
+def supplier_ledger(request, pk):
+    """Everything bought from this supplier and paid to them, date by date (print it or save it as a PDF)."""
+    supplier = get_object_or_404(Supplier, pk=pk, company=request.company)
+    period = Period(request, default="all")
+    return render(request, "suppliers/ledger.html", {
+        "supplier": supplier, "period": period, "ledger": build_supplier_ledger(supplier, period.start, period.end)})

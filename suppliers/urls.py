@@ -8,6 +8,7 @@ urlpatterns = [
     path("quick-add/", views.supplier_quick_add, name="supplier_quick_add"),
     path("<int:pk>/", views.supplier_detail, name="supplier_detail"),
     path("<int:pk>/edit/", views.supplier_edit, name="supplier_edit"),
+    path("<int:pk>/ledger/", views.supplier_ledger, name="supplier_ledger"),
     path("<int:pk>/pay/", views.supplier_pay, name="supplier_pay"),
     path("purchases/", views.purchase_list, name="purchase_list"),
     path("purchases/new/", views.purchase_create, name="purchase_create"),

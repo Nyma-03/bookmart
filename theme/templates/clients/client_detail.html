@@ -4,6 +4,7 @@
 <div class="page-head"><div><h1>{{ client.name }}</h1>
   <p>{{ client.phone|default:"No phone" }}{% if client.email %} - {{ client.email }}{% endif %}{% if client.address %} - {{ client.address }}{% endif %}</p></div>
   <div class="row"><a class="btn" href="{% url 'create_sale' %}?client={{ client.pk }}">New bill</a>
+    <a class="btn ghost" href="{% url 'client_ledger' client.pk %}">Ledger</a>
     <a class="btn dark" href="{% url 'client_receive' client.pk %}">Receive payment</a>
     <a class="btn ghost" href="{% url 'client_edit' client.pk %}">Edit</a>
     <button class="btn ghost" onclick="window.print()">Print statement</button></div></div>

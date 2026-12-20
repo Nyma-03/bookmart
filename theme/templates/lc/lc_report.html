@@ -12,7 +12,7 @@
   <button class="btn ghost" type="submit">Filter</button></form>
 
 <div class="card mb" style="max-width:460px"><h2>Summary</h2>
-  <dl class="kv"><dt>Total L/C value (USD)</dt><dd>{{ totals.usd|floatformat:2 }}</dd><dt>Total L/C value (BDT)</dt><dd>{{ totals.bdt|money }}</dd>
+  <dl class="kv"><dt>Total L/C value (USD)</dt><dd>{{ totals.usd|floatformat:"2g" }}</dd><dt>Total L/C value (BDT)</dt><dd>{{ totals.bdt|money }}</dd>
     <dt>Bank cost (all charges)</dt><dd>{{ totals.charges|money }}</dd><div class="sep"></div>
     <dt>Total cost</dt><dd>{{ totals.cost|money }}</dd></dl></div>
 
@@ -26,12 +26,13 @@
   <tbody>{% for d in dates %}<tr><td class="nowrap">{{ d.date|date:"d M Y" }}</td><td class="r">{{ d.total|money }}</td><td class="r">{{ d.running|money }}</td></tr>
   {% empty %}<tr><td colspan="3" class="empty">No charges in this period.</td></tr>{% endfor %}</tbody></table></div></div>
 
-<div class="card flush"><div class="card-head" style="padding:.9rem 1rem 0"><h2 style="margin:0">L/Cs</h2></div><div class="tablewrap"><table>
-  <thead><tr><th>ID</th><th>L/C no</th><th>Date</th><th>Bank</th><th class="r">USD</th><th class="r">L/C BDT</th><th class="r">Bank cost</th><th class="r">Total cost</th><th>Status and remarks</th><th class="no-print"></th></tr></thead>
-  <tbody>{% for r in rows %}<tr><td>{{ r.lc.display_id }}</td><td><a href="{% url 'lc_detail' r.lc.pk %}">{{ r.lc.lc_no }}</a></td><td class="nowrap">{{ r.lc.lc_date|date:"d M Y" }}</td><td>{{ r.lc.bank_name|default:"-" }}</td>
-    <td class="r">{{ r.lc.lc_usd|floatformat:2 }}</td><td class="r">{{ r.lc.lc_bdt|money }}</td><td class="r">{{ r.charges|money }}</td><td class="r"><b>{{ r.cost|money }}</b></td><td>{{ r.lc.get_status_display }}{% if r.lc.remarks %} <span class="remark">{{ r.lc.remarks }}</span>{% endif %}</td>
+<div class="card flush"><div class="card-head" style="padding:.9rem 1rem 0"><h2 style="margin:0">L/Cs at a glance</h2></div><div class="tablewrap"><table>
+  <thead><tr><th>ID</th><th>Beneficiary</th><th>L/C</th><th>Date</th><th>Bank</th><th class="r">USD</th><th class="r">Total cost</th><th>Status and remark</th><th class="no-print">Ledger</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ r.lc.display_id }}</td><td>{{ r.lc.beneficiary|default:"-" }}</td><td><a href="{% url 'lc_detail' r.lc.pk %}">{{ r.lc.lc_no }}</a></td><td class="nowrap">{{ r.lc.lc_date|date:"d M Y" }}</td><td>{{ r.lc.bank_name|default:"-" }}</td>
+    <td class="r">{{ r.lc.lc_usd|floatformat:"2g" }}</td><td class="r"><b>{{ r.cost|money }}</b></td>
+    <td>{{ r.lc.get_status_display }}{% if r.lc.remarks %} <span class="remark">{{ r.lc.remarks }}</span>{% endif %}</td>
     <td class="right no-print"><a class="btn sm ghost" href="{% url 'lc_ledger' r.lc.pk %}">Ledger</a></td></tr>
-  {% empty %}<tr><td colspan="11" class="empty">Nothing in this period.</td></tr>{% endfor %}</tbody>
-  {% if rows %}<tfoot><tr><th colspan="4">Total</th><th class="r">{{ totals.usd|floatformat:2 }}</th><th class="r">{{ totals.bdt|money }}</th><th class="r">{{ totals.charges|money }}</th><th class="r">{{ totals.cost|money }}</th><th colspan="2" class="no-print"></th></tr></tfoot>{% endif %}
+  {% empty %}<tr><td colspan="9" class="empty">Nothing in this period.</td></tr>{% endfor %}</tbody>
+  {% if rows %}<tfoot><tr><th colspan="5">Total ({{ totals.count }})</th><th class="r">{{ totals.usd|floatformat:"2g" }}</th><th class="r">{{ totals.cost|money }}</th><th colspan="2" class="no-print"></th></tr></tfoot>{% endif %}
 </table></div></div>
 {% endblock %}

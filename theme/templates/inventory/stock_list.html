@@ -21,9 +21,11 @@
       {% if can_see_cost %}<td style="width:140px"><input type="number" min="0" step="0.01" name="cost_{{ b.pk }}" value="{{ b.cost_price }}" aria-label="Cost price of {{ b.title }}"></td>{% endif %}
       <td style="width:140px"><input type="number" min="0" step="0.01" name="sell_{{ b.pk }}" value="{{ b.sell_price }}" aria-label="Selling price of {{ b.title }}"></td>
       {% if can_see_cost %}<td class="r" style="font-weight:400">{{ b.stock_value|money }}</td>{% endif %}
-      <td class="right"><a class="btn ghost sm" href="{% url 'edit_book' b.pk %}">More</a></td></tr>
+      <td class="right nowrap"><a class="btn ghost sm" href="{% url 'edit_book' b.pk %}">More</a>
+        <button class="btn danger sm" type="submit" form="del-{{ b.pk }}" onclick="return confirm('Delete {{ b.title|escapejs }}?{% if b.stock %} Its {{ b.stock }} in stock will be removed.{% endif %} This only works if it was never used on a bill, a purchase or an L/C.')">Delete</button></td></tr>
   {% empty %}<tr><td colspan="7" class="empty">No {{ items }} found. <a href="{% url 'add_book' %}">Add your first {{ item }}</a>.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if books %}<div class="slip-actions"><span class="muted grow">Change any number, then save. Stock value updates after saving.</span><button class="btn" type="submit">Save all changes</button></div>{% endif %}
 </div></form>
+{% for b in books %}<form id="del-{{ b.pk }}" method="post" action="{% url 'delete_book' b.pk %}">{% csrf_token %}</form>{% endfor %}
 {% endblock %}

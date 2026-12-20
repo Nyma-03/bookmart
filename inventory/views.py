@@ -3,6 +3,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db import transaction
+from django.db.models import ProtectedError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -135,3 +137,25 @@ def stock_bulk_save(request):
     elif not problems:
         messages.success(request, "Nothing was changed.")
     return redirect(request.META.get("HTTP_REFERER") or "stock_list")
+
+
+@staff_required
+@require_POST
+def delete_book(request, pk):
+    """Remove a product that was never used. Anything with sales, purchases or an L/C behind it is kept for the records."""
+    from lc.models import LCItem
+    book = get_object_or_404(Book, pk=pk, company=request.company)
+    title = book.title
+    blocked = (f"'{title}' has been used on a bill, a purchase or an L/C, so it can't be deleted. "
+               "Open More and untick Active to hide it from billing instead.")
+    if LCItem.objects.filter(book=book).exists():
+        messages.error(request, blocked)
+        return redirect("stock_list")
+    try:
+        with transaction.atomic():
+            book.delete()                                   # its stock history goes with it
+    except ProtectedError:
+        messages.error(request, blocked)
+    else:
+        messages.success(request, f"'{title}' deleted.")
+    return redirect("stock_list")

@@ -5,8 +5,9 @@
   function data(id) { var el = document.getElementById(id); return el ? JSON.parse(el.textContent) : []; }
 
   /* input: the text box.  items(): [{label, ...}].  pick(item): called when one is chosen.
-     add(text): optional, called for the "+ Add" row (shown when nothing matches exactly). */
-  function typeahead(input, items, pick, add) {
+     add(text): optional, called for the "+ Add" row (shown when nothing matches exactly).
+     showAll: when true the box opens with the whole list as soon as it is clicked, and typing narrows it down. */
+  function typeahead(input, items, pick, add, showAll) {
     var wrap = input.parentNode;
     wrap.classList.add('ta');
     var ul = document.createElement('ul');
@@ -15,8 +16,9 @@
     function hide() { ul.classList.add('hidden'); }
     function render() {
       var raw = input.value.trim(), q = raw.toLowerCase();
-      if (!raw) { ul.innerHTML = ''; hide(); return; }
-      var hits = items().filter(function (it) { return it.label.toLowerCase().indexOf(q) > -1; }).slice(0, 8);
+      if (!raw && !showAll) { ul.innerHTML = ''; hide(); return; }
+      var hits = items().filter(function (it) { return it.label.toLowerCase().indexOf(q) > -1; });
+      if (!showAll) hits = hits.slice(0, 8);
       var exact = hits.some(function (it) { return it.label.toLowerCase() === q; });
       ul.innerHTML = '';
       hits.forEach(function (it, i) {
@@ -25,7 +27,7 @@
         li.firstChild.addEventListener('mousedown', function (e) { e.preventDefault(); pick(it); hide(); });
         ul.appendChild(li);
       });
-      if (add && !exact) {
+      if (add && raw && !exact) {
         var li = document.createElement('li');
         li.innerHTML = '<button type="button" class="add">+ Add &ldquo;' + esc(raw) + '&rdquo; as new</button>';
         li.firstChild.addEventListener('mousedown', function (e) { e.preventDefault(); add(raw); hide(); });
@@ -34,6 +36,7 @@
       ul.classList.toggle('hidden', !ul.children.length);
     }
     input.addEventListener('input', render);
+    if (showAll) { input.addEventListener('focus', render); input.addEventListener('click', render); }
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') hide();
       if (e.key === 'Enter' && !ul.classList.contains('hidden')) {
@@ -74,7 +77,7 @@
           else { err.textContent = r.error || 'Could not add that charge.'; err.classList.remove('hidden'); }
         })
         .catch(function () { err.textContent = 'No connection. Please try again.'; err.classList.remove('hidden'); });
-    });
+    }, true);
     search.addEventListener('input', function () { hidden.value = ''; search.classList.remove('picked'); });
     form.addEventListener('submit', function (e) {
       if (!hidden.value) {              // typed an exact name but did not click it: still accept it

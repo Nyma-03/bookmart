@@ -14,10 +14,10 @@
   <thead><tr><th>ID</th><th>Type</th><th>L/C no</th><th>Date</th><th>Bank</th><th class="r">USD</th><th class="r">L/C BDT</th><th class="r">Charges</th><th class="r">Total cost</th><th>Status and remarks</th><th></th></tr></thead>
   <tbody>{% for r in rows %}<tr><td><a href="{% url 'lc_detail' r.lc.pk %}">{{ r.lc.display_id }}</a></td><td>{{ r.lc.lc_type }}</td>
     <td><a href="{% url 'lc_detail' r.lc.pk %}"><b>{{ r.lc.lc_no }}</b></a></td><td class="nowrap">{{ r.lc.lc_date|date:"d M Y" }}</td><td>{{ r.lc.bank_name|default:"-" }}</td>
-    <td class="r">{{ r.lc.lc_usd|floatformat:2 }}</td><td class="r">{{ r.lc.lc_bdt|money }}</td><td class="r">{{ r.charges|money }}</td><td class="r"><b>{{ r.cost|money }}</b></td>
+    <td class="r">{{ r.lc.lc_usd|floatformat:"2g" }}</td><td class="r">{{ r.lc.lc_bdt|money }}</td><td class="r">{{ r.charges|money }}</td><td class="r"><b>{{ r.cost|money }}</b></td>
     <td><span class="badge {% if r.lc.status == 'active' %}ok{% else %}muted{% endif %}">{{ r.lc.get_status_display }}</span>{% if r.lc.remarks %} <span class="remark">{{ r.lc.remarks }}</span>{% endif %}</td>
     <td class="right nowrap"><a class="btn sm ghost" href="{% url 'lc_ledger' r.lc.pk %}">Ledger</a></td></tr>
   {% empty %}<tr><td colspan="11" class="empty">No L/Cs found. <a href="{% url 'lc_add' %}">Add one</a>.</td></tr>{% endfor %}</tbody>
-  {% if rows %}<tfoot><tr><th colspan="5">Total ({{ totals.count }})</th><th class="r">{{ totals.usd|floatformat:2 }}</th><th class="r">{{ totals.bdt|money }}</th><th class="r">{{ totals.charges|money }}</th><th class="r">{{ totals.cost|money }}</th><th colspan="2"></th></tr></tfoot>{% endif %}
+  {% if rows %}<tfoot><tr><th colspan="5">Total ({{ totals.count }})</th><th class="r">{{ totals.usd|floatformat:"2g" }}</th><th class="r">{{ totals.bdt|money }}</th><th class="r">{{ totals.charges|money }}</th><th class="r">{{ totals.cost|money }}</th><th colspan="2"></th></tr></tfoot>{% endif %}
 </table></div></div>
 {% endblock %}

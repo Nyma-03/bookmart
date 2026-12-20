@@ -7,6 +7,6 @@
   <thead><tr><th>Supplier</th><th>Phone</th><th class="r">Purchased</th><th class="r">Paid</th><th class="r">We owe</th><th></th></tr></thead>
   <tbody>{% for r in rows %}<tr><td><a href="{% url 'supplier_detail' r.supplier.pk %}"><b>{{ r.supplier.name }}</b></a></td><td>{{ r.supplier.phone|default:"-" }}</td>
     <td class="r">{{ r.total|money }}</td><td class="r">{{ r.paid|money }}</td><td class="r {% if r.due > 0 %}neg{% endif %}">{{ r.due|money }}</td>
-    <td class="right nowrap">{% if r.due > 0 %}<a class="btn sm" href="{% url 'supplier_pay' r.supplier.pk %}">Make payment</a>{% endif %}</td></tr>
+    <td class="right nowrap"><a class="btn ghost sm" href="{% url 'supplier_ledger' r.supplier.pk %}">Ledger</a> {% if r.due > 0 %}<a class="btn sm" href="{% url 'supplier_pay' r.supplier.pk %}">Make payment</a>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="empty">No suppliers yet. <a href="{% url 'supplier_add' %}">Add one</a>.</td></tr>{% endfor %}</tbody></table></div></div>
 {% endblock %}

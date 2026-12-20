@@ -10,7 +10,7 @@
     <tr><td><a href="{% url 'supplier_detail' r.supplier.pk %}">{{ r.supplier.name }}</a></td><td class="r">{{ r.purchases }}</td>
       <td class="r">{{ r.total|money }}</td><td class="r">{{ r.paid|money }}</td><td class="r neg">{{ r.due|money }}</td>
       <td class="r muted">{{ r.days }} day{{ r.days|pluralize }}</td>
-      <td class="right"><a class="btn sm" href="{% url 'supplier_pay' r.supplier.pk %}">Make payment</a></td></tr>
+      <td class="right nowrap"><a class="btn sm ghost" href="{% url 'supplier_ledger' r.supplier.pk %}">Ledger</a> <a class="btn sm" href="{% url 'supplier_pay' r.supplier.pk %}">Make payment</a></td></tr>
   {% empty %}<tr><td colspan="7" class="empty">You don't owe any supplier right now.</td></tr>{% endfor %}</tbody>
 </table></div></div>
 <div class="card flush mt"><div class="card-head"><h2>Unpaid purchases</h2></div><div class="tablewrap"><table>
